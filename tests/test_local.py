@@ -578,6 +578,7 @@ check("the board shows a countdown card with a Stop button for each, and does no
       "Logger will type in order NV-70418 in" in page)
 c.post("/act/stop/NV-70418")
 page = c.get("/fragment").get_data(as_text=True)
+check("a brief red note over the screens says it was stopped", 'class="flash red"' in page)
 check("Stop turns that step into an ordinary request waiting for a yes",
       db.one("SELECT state FROM timers WHERE key='NV-70418'")["state"] == "stopped" and
       "Waiting for your yes: 1 thing." in page and page.count('class="countcard"') == 3 and

@@ -166,6 +166,7 @@
 <div class="tech"><div class="techbox">
   <div class="techhead"><b>H Company agents at work</b><span class="techuse {{ 'hot' if in_use }}">{{ in_use }} of {{ limit }} sessions running</span></div>
   <div class="stage">
+  {% for tone, text in flashes %}<div class="flash {{ tone }}">{{ text }}</div>{% endfor %}
   {% if decisions %}<div class="decs">{% for d in decisions %}<div class="deccard">
     <div class="dectext">{{ d.text }}{% if d.kind == 'timer' %} in <b class="decnum" data-left="{{ '%.1f'|format(d.left) }}">{{ d.left|round(0, 'ceil')|int }}</b>{% endif %}</div>
     {% if d.kind == 'timer' %}<span class="drain wide"><i data-drain="{{ '%.1f'|format(d.left) }}" data-total="{{ auto_seconds }}"></i></span><button class="stopbtn" data-post="{{ d.stop }}">Stop</button>

@@ -98,7 +98,7 @@ Stop any stray agent sessions: `.venv/bin/python scripts/live_check.py cancel`.
 | `board.py` | Task board: cards, history, suggestions from the agent, auto-rank and re-rank |
 | `mock_tms.py`, `mock_portal.py`, `mock_mail.py`, `mock_calls.py` | The four fictional websites the agents operate: transport system, customer order page, shared orders mailbox, phone system |
 | `db.py`, `config.py` | One small SQLite file for all state; names and settings |
-| `tests/test_local.py` | 179 local checks, no agent needed |
+| `tests/test_local.py` | 180 local checks, no agent needed |
 
 ## Safety by design
 - **A person's yes before anything is carried out**: before any order is typed in, before a booked order is

@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 14:55 GMT, Sat 28 Nov 2026
+Last updated: 15:17 GMT, Sat 28 Nov 2026
 
 ## In one paragraph
 Four computer-use agents (Checker, Logger, Reviewer, Responder), each its own H Agents API session, work four
@@ -24,7 +24,9 @@ Stop button and goes ahead if nobody stops it. Both modes ran live today on the 
   time bar that drains over the 8 seconds, the seconds left and one **Stop**; the screens dim while a countdown
   runs. In "Ask me every time": the question with **Yes** and **No**. The same draining bar is in the top amber
   bar and on the phone-sized page; answering in any place clears all of them.
-- **Cut (not built):** the brief green/grey/red result flashes after a decision; a ring-shaped timer; the vault.
+- **Brief result notes** over the screens for five seconds after a decision: grey "Went ahead after 8 seconds,
+  nobody stopped it", red "Stopped. Nothing was done", green "Yes: going ahead" (added 14:56).
+- **Cut (not built):** a ring-shaped timer; the vault.
 - Screenshots: `docs/screens/board-1920.jpg`, `board-1920-zoomed.jpg`, `board-1440.jpg`,
   `board-1440-countdown.jpg` (all from the live 14:36 run).
 
@@ -43,6 +45,26 @@ with the learned pick-up place applied by itself, the phone call (ElevenLabs), a
   because the two new orders and the change ran one after the other this time.
 - No mock site was reverted: the restyled sites ran every flow with the usual step counts (typing in 13 to 15
   steps, read-backs 5).
+
+## The mailbox reading and the recording (read this before recording)
+The answer of the mailbox reading has arrived damaged on every run since 14:01. Three things now stand between
+that and the demo: (1) the board reads the agent's own written answer when the form is empty; (2) since 14:58,
+Checker is told to write every email out line by line, and if an email it opened still does not come back the
+board starts **a second reading of exactly those emails by itself**; (3) only if that fails too does a card go
+to a person. At 14:57 one reading came back with no written answer at all (before the second reading existed)
+and the emailed order was missing from that run. **So the recording must not depend on the emailed order:** the
+website orders, the phone call and the change never touch the mailbox, and the hands-free script now carries on
+without the emailed order if it does not arrive. If HT-4471 is on the board a minute after the big button, use
+it for the Stop-and-correct moment; if not, press Stop on a website order instead and say yes.
+
+**Final live run on exactly the code that is running now, "Work on your own" (14:59 to 15:17 GMT):** hands-free
+from a clean start, 36 agent runs, all completed, 18 min 25 s, every flow including both emailed orders, the
+phone call and the change. Cards at 0:47 with nothing typed; website orders told by 5:07; emailed order
+emailed by 7:27; second email and the phone call done by 14:40; change done by 18:25. Holds 8.1 to 8.4 s
+(23 and 30 s for two that queued for a session). The first mailbox reading and the phone reading arrived with
+an empty form and were recovered from the written answer; with the new "write it out" instruction Checker
+reported both emails, so no card appeared and no second reading was needed. **The second reading itself has
+therefore not run live** (local checks only).
 
 ## Recording the video: which mode, the first screen, and two minutes
 **Record in "Work on your own".** The board is left at a clean start in that mode.

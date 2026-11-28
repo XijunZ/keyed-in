@@ -380,7 +380,7 @@ def _nothing_new(res, id_pattern):
         re.search(r"(?i)\b(unread|new)[_ ]count\W{0,4}0\b", text) is not None
 
 
-def _whole_reading(job_id, res, list_key, id_key, id_pattern, keys, what, link):
+def _whole_reading(job_id, res, list_key, id_key, id_pattern, keys, what, link, card=True, expect=()):
     """The items a reading run reported. If the agent's own written answer names items that did not arrive in the
     form (the form came back empty or short), the board reads the written answer itself, says so in the log, and
     puts anything it still cannot read in front of a person. A reading is never quietly taken as 'nothing new'."""
@@ -388,6 +388,8 @@ def _whole_reading(job_id, res, list_key, id_key, id_pattern, keys, what, link):
     items = [i for i in items if re.fullmatch(id_pattern, " ".join(str(i.get(id_key, "")).split()))]
     got = {" ".join(str(i.get(id_key, "")).split()) for i in items}
     named = set(re.findall(r"\b" + id_pattern + r"\b", (res.text or "") + " " + (getattr(res, "clicked", "") or "")))
+    named |= set(expect)
+    res.lost = []
     if not (named - got):
         return items
     back = [i for i in _from_text(res.text, id_key, id_pattern, keys) if i[id_key] not in got]
@@ -396,7 +398,8 @@ def _whole_reading(job_id, res, list_key, id_key, id_pattern, keys, what, link):
     log(job_id, "error", f"ANSWER DID NOT FIT THE FORM: the agent opened or wrote about {len(named)} {what}(s) but "
                          f"{len(got)} arrived. The board read the agent's own written answer instead: "
                          f"{len(back)} recovered" + (f", {len(lost)} could not be read" if lost else ""))
-    if lost:
+    res.lost = lost
+    if lost and card:
         board.propose("reading_lost", ",".join(lost), res.session_id or str(job_id),
                       f"Look at {what} {', '.join(lost)} yourself: Checker opened it but did not report what it was",
                       notes="It may not be an order at all. It is now marked as read, so Checker will not open it "
@@ -704,7 +707,26 @@ def p_monitor(base):
             f"Do not click anything else. Do not open any other page.")
 
 
-def p_mail():
+_WRITE_IT = ("Write your answer out in full, one block per message, each detail on its own line as 'name: value', "
+             "the first line of each block being 'message_id: ' and the ID. Report every message you opened, also "
+             "the ones that are not orders. If a detail is not given, write nothing after the colon. Never guess.")
+
+
+def p_mail(only=()):
+    """`only`: a second reading of named emails whose first reading did not come back (they are marked read by now)."""
+    if only:
+        u = next(iter(config.MAIL_USERS))
+        return (f"You are reading a haulier's shared orders mailbox (webmail). Only read: never reply, delete or "
+                f"change anything.\n"
+                f"1. On the sign-in page: {_sign_in('Mailbox name', u, config.MAIL_USERS[u]['password'])}.\n"
+                f"2. Open ONLY these messages, one after the other, even though they are marked read: "
+                f"{', '.join(only)}. For each: click its 'Open' link, read the whole message, click 'Back to inbox'.\n"
+                f"3. Answer with unread_count = {len(only)} and one entry per message you opened: message_id, sender "
+                f"(the company name), sender_address (the email address in the From line), is_order (true only if "
+                f"the message asks the haulier to collect and deliver goods). For an order also give: "
+                f"customer_reference (exactly as written), collection_site as 'Company, Town', delivery_site as "
+                f"'Company, Town', collection_date as DD/MM/YYYY, collection_time as HH:MM in 24-hour time, pallets "
+                f"as a number, goods as a short description.\n" + _WRITE_IT + _rules_text())
     u = next(iter(config.MAIL_USERS))
     return (f"You are reading a haulier's shared orders mailbox (webmail). Only read: never reply, delete or change "
             f"anything.\n"
@@ -720,8 +742,8 @@ def p_mail():
             f"own order or PO number, exactly as written), collection_site as 'Company, Town', delivery_site as "
             f"'Company, Town', collection_date as DD/MM/YYYY, collection_time as HH:MM in 24-hour time, pallets as "
             f"a number, goods as a short description of what is carried.\n"
-            f"If a detail is not given in the message, use an empty string for it. Never guess a detail."
-            + _rules_text())
+            f"If a detail is not given in the message, use an empty string for it. Never guess a detail.\n"
+            + _WRITE_IT + _rules_text())
 
 
 def p_calls():
@@ -1120,7 +1142,21 @@ def read_mail():
         log(job_id, "lesson", f"lesson given to Checker in its instructions for this run: {r['text']}")
     res, started = _run(job_id, {"kind": "mail", "sim_steps": 8}, p_mail(), base_url() + "/mail/login", MailAnswer,
                         agent=config.AGENT_READ)
-    messages = _whole_reading(job_id, res, "messages", "message_id", r"M-\d+", MAIL_KEYS, "email", "/mail/inbox")
+    messages = _whole_reading(job_id, res, "messages", "message_id", r"M-\d+", MAIL_KEYS, "email", "/mail/inbox",
+                              card=False)
+    if res.lost:    # read once more before bothering a person: a second run opens exactly those emails
+        again = list(res.lost)
+        say(job_id, f"Checker's reading of {', '.join(again)} did not come back. It is reading "
+                    f"{'them' if len(again) > 1 else 'it'} once more.")
+        job2 = _new_job("mail")
+        log(job2, "handoff", f"board -> Checker: read {', '.join(again)} again (the first answer did not arrive)")
+        res2, started2 = _run(job2, {"kind": "mail", "sim_steps": 5}, p_mail(only=again),
+                              base_url() + "/mail/login", MailAnswer, agent=config.AGENT_READ)
+        more = [m for m in _whole_reading(job2, res2, "messages", "message_id", r"M-\d+", MAIL_KEYS, "email",
+                                          "/mail/inbox", expect=again) if m.get("message_id") in again]
+        messages += more
+        res2.ok, res2.error = bool(more) or res2.ok, "" if more else res2.error
+        _finish(job2, res2, started2, f"second reading: {len(more)} of {len(again)} emails read")
     if not res.ok and not messages and _nothing_new(res, r"M-\d+"):
         res.ok, res.error = True, ""
     if not res.ok and not messages:

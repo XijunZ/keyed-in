@@ -199,6 +199,19 @@ def create_app():
                            link=f"/approve/{a['token']}") for a in appr_wait]
         decisions += [dict(kind="ask", text=f"Shall Responder tell {r['to_name']} that {r['portal_ref']} is booked?",
                            yes=f"/act/tellyes/{r['portal_ref']}", no=f"/act/tellno/{r['portal_ref']}") for r in tell_wait]
+        # a brief note over the screens when a decision has just been settled (from the real log lines)
+        flashes = []
+        for l in db.q("SELECT text FROM agent_log WHERE kind='gate' AND at>? ORDER BY id DESC LIMIT 12", (now - 5,)):
+            t = l["text"]
+            if t.startswith("AUTO-APPROVED AFTER"):
+                flashes.append(("grey", f"Went ahead after {config.AUTO_SECONDS} seconds, nobody stopped it: "
+                                        + t.split(": ", 1)[-1]))
+            elif t.startswith("STOPPED BY A PERSON"):
+                flashes.append(("red", "Stopped. Nothing was done. It now waits for your yes or no."))
+            elif t.startswith("HUMAN APPROVAL GIVEN:"):
+                flashes.append(("green", "Yes: going ahead."))
+            elif t.startswith("HUMAN APPROVAL REFUSED:"):
+                flashes.append(("red", "No: nothing was done."))
         why = {"Changes a system": "", "Reaches a customer": "", "Reaches our own team": ""}
         groups = [(g, [(k, label) for k, label, group in engine.DECISIONS if group == g]) for g in why]
         says = db.q("SELECT n.*, j.portal_ref FROM narration n LEFT JOIN jobs j ON j.id=n.job_id "
@@ -214,6 +227,7 @@ def create_app():
                     asking=asking, first_waiting=first, mode_name=engine.mode_name(), timers=timers,
                     stage=stage, decisions=decisions[:4], more_decisions=max(0, len(decisions) - 4),
                     groups=groups, policy=engine.policy(),
+                    flashes=flashes[:3],
                     needs=len(ask_wait) + len(appr_wait) + len(tell_wait), tell_waiting=len(tell_wait),
                     auto_seconds=config.AUTO_SECONDS,
                     web_asking=len([o for o in ask_wait if o.get("source") == "portal"]),

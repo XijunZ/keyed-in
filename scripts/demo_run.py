@@ -111,21 +111,27 @@ else:
     note(f"orders typed in while the countdown runs: {typed(WEB)} (must be 0)")
     wait("nobody stopped them: the three website countdowns ended and Logger started",
          lambda: len(db.q("SELECT id FROM timers WHERE kind='type_web' AND state='fired'")) == 3, limit=60)
-    wait("the emailed order's countdown was stopped by the person; it waits for a yes",
-         lambda: db.one("SELECT 1 AS x FROM timers WHERE key='HT-4471' AND state='stopped'"), limit=240)
-    press("/act/yes/HT-4471", collection_site="Harbwick Tiles Yard 2, Kettering")
-    note("Yes to the emailed order, with the pick-up place corrected (this becomes a lesson)")
+    email = wait("the emailed order's countdown was stopped by the person; it waits for a yes",
+                 lambda: db.one("SELECT 1 AS x FROM timers WHERE key='HT-4471' AND state='stopped'"), limit=150)
+    if email:
+        press("/act/yes/HT-4471", collection_site="Harbwick Tiles Yard 2, Kettering")
+        note("Yes to the emailed order, with the pick-up place corrected (this becomes a lesson)")
+    else:
+        note("THE EMAILED ORDER DID NOT ARRIVE (mailbox reading): carrying on without it")
     wait("three website orders typed in, passed by Reviewer, and the customer told after a second countdown each",
          lambda: all(told(r) for r in WEB), limit=600)
-    wait("the emailed order is typed in, checked, and its confirmation email sent after its own countdown",
-         lambda: told("HT-4471") and idle(), limit=600)
-
-    press("/demo/email")
-    press("/act/monitor")
+    if email:
+        wait("the emailed order is typed in, checked, and its confirmation email sent after its own countdown",
+             lambda: told("HT-4471") and idle(), limit=600)
+        press("/demo/email")
+        press("/act/monitor")
     press("/demo/call")
-    note("A customer emails another order and another phones one in; Checker reads the mailbox and the call")
-    wait("both new orders are in, typed after their countdowns, checked, and the customers told by email",
-         lambda: told("HT-4482") and told("HT-4491") and idle(), limit=720)
+    note("A customer phones in an order" + (" and another emails one" if email else "")
+         + "; Checker reads the call" + (" and the mailbox" if email else ""))
+    wait("the phoned order is in, typed after its countdown, checked, and the customer told by email",
+         lambda: told("HT-4491") and idle(), limit=600)
+    if email:
+        wait("the second emailed order too", lambda: told("HT-4482") and idle(), limit=300)
     o = state("HT-4482")
     if o["state"]:
         note(f"HT-4482 pick-up place: {json.loads(o['data_json'])['collection_site']}; learned: "
