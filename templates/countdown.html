@@ -1,10 +1,11 @@
 <div class="box countbox"><div class="counthead">{{ what }} in</div>
 <div class="countnum big" id="cd" data-left="{{ '%.1f'|format(left) }}">{{ left|round(0, 'ceil')|int }}</div>
+<div class="drain wide"><i id="cdbar" style="width:100%"></i></div>
 <div class="sub">seconds, unless you stop it.</div></div>
 <form method="post"><button class="big stop" name="decision" value="stop">&#9632; Stop</button></form>
 <div class="sub">Nothing has happened yet. If you do nothing, it goes ahead when the countdown ends. If you press Stop, it waits for your yes or no.</div>
 <script>
 (function(){ var el = document.getElementById('cd'), t0 = performance.now(), left = +el.dataset.left;
-  var iv = setInterval(function(){ var l = left - (performance.now() - t0) / 1000; el.textContent = Math.max(0, Math.ceil(l));
+  var iv = setInterval(function(){ var l = left - (performance.now() - t0) / 1000; el.textContent = Math.max(0, Math.ceil(l)); document.getElementById('cdbar').style.width = Math.max(0, Math.min(100, l / {{ cfg.AUTO_SECONDS }} * 100)) + '%';
     if (l <= -1.2) { clearInterval(iv); location.reload(); } }, 200); })();
 </script>

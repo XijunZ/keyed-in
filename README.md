@@ -74,7 +74,7 @@ The agent's browser runs in H's cloud and cannot open `localhost`, so the two mo
 4. Open http://localhost:5057 on this computer. Open "Practice or live, and other details" and press **Switch to live**.
 5. Press **Look for new orders and do them**. In about a minute an amber bar asks for your yes before anything is
    typed in. Watch the lanes and the right-hand log, and answer the yes/no requests as they appear. Or switch to
-   **Work on your own** (under the lanes, or on the Settings page): each step then shows an 8-second countdown
+   **Work on your own** (the switch under the lanes): each step then shows an 8-second countdown
    with a Stop button and goes ahead if nobody stops it. Every run has a "watch" link while it is going and a "replay" after.
 
 What the public address serves: only the four mock sites (`/tms`, `/portal`, `/mail`, `/calls`), the phone yes/no links
@@ -98,7 +98,7 @@ Stop any stray agent sessions: `.venv/bin/python scripts/live_check.py cancel`.
 | `board.py` | Task board: cards, history, suggestions from the agent, auto-rank and re-rank |
 | `mock_tms.py`, `mock_portal.py`, `mock_mail.py`, `mock_calls.py` | The four fictional websites the agents operate: transport system, customer order page, shared orders mailbox, phone system |
 | `db.py`, `config.py` | One small SQLite file for all state; names and settings |
-| `tests/test_local.py` | 175 local checks, no agent needed |
+| `tests/test_local.py` | 179 local checks, no agent needed |
 
 ## Safety by design
 - **A person's yes before anything is carried out**: before any order is typed in, before a booked order is
@@ -106,7 +106,7 @@ Stop any stray agent sessions: `.venv/bin/python scripts/live_check.py cancel`.
   amber "Waiting for your yes" bar across the top of the board. Each gate is enforced by the program or the mock tool, not by
   asking the agent nicely: runs are not started before the yes; the transport system needs a one-time code tied
   to the approved change; the outbox sends only the approved message, word for word.
-- **You choose who decides** (the Settings page). "Ask me every time" is the default. "Work on your own" gives
+- **You choose who decides** (the switch on the board, with "Choose step by step"). "Ask me every time" is the default. "Work on your own" gives
   each step that changes a system or reaches a customer an 8-second countdown with a Stop button: if nobody
   stops it, it goes ahead and the log says `AUTO-APPROVED AFTER 8 s (NO OBJECTION)`; Stop turns it back into a
   request for a yes. Each kind of decision can be set on its own. The wait is held by the program: an agent is

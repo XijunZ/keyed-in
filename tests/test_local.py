@@ -550,6 +550,14 @@ check("one line can be changed on its own",
       engine.decision("tell_email") == "ask" and engine.decision("type_web") == "auto" and engine.mode_name() == "mixed")
 c.post("/act/setall", data={"all": "auto"})
 check("the switch on the board does the same", engine.mode_name() == "auto")
+c.post("/act/set/tell_page:ask")
+page = c.get("/fragment").get_data(as_text=True)
+check("one line can be changed in the panel on the board, which then says it is a mix",
+      engine.decision("tell_page") == "ask" and engine.mode_name() == "mixed" and "A mix:" in page and
+      'id="steps"' in page and "Choose step by step" in page and 'href="/settings"' not in page)
+c.post("/act/setall", data={"all": "auto"})
+check("the board no longer shows cards for things that are not built",
+      "not built yet" not in c.get("/").get_data(as_text=True).replace("Planned, not built yet", ""))
 engine.process_all()
 NONE_TYPED = "SELECT ref FROM tms_orders WHERE customer_ref LIKE 'NV-7041%' OR customer_ref IN ('NV-70420','HT-4471')"
 check("each order gets a countdown, and nothing is typed while it runs",
@@ -564,7 +572,7 @@ check("the countdown is in the technical log",
       not db.q("SELECT id FROM agent_log WHERE text LIKE 'HUMAN APPROVAL ASKED%'"))
 page = c.get("/fragment").get_data(as_text=True)
 check("the board shows a countdown card with a Stop button for each, and does not say it waits for a yes",
-      page.count('class="countcard"') == 4 and page.count('data-post="/act/stop/') == 8 and
+      page.count('class="countcard"') == 4 and page.count('data-post="/act/stop/') == 12 and
       "Waiting for your yes:" not in page and 'data-n="0"' in page and "Stop all 4" in page and
       "See it on a phone-sized page" in page and 'href="/order/' in page and
       "Logger will type in order NV-70418 in" in page)

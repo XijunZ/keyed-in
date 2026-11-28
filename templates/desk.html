@@ -3,7 +3,7 @@
 <title>{{ cfg.PRODUCT_NAME }}</title><link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}"><link rel="stylesheet" href="{{ url_for('static', filename='tokens.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='desk.css') }}"></head>
 <body>
 <header><img src="{{ url_for('static', filename='logo-reversed.svg') }}" alt="{{ cfg.PRODUCT_NAME }}" height="40" style="display:block"><span class="tag">{{ cfg.PRODUCT_TAGLINE }} &middot; {{ cfg.HAULIER_NAME }} (fictional)</span>
-<a class="btn" href="/portal/orders" target="_blank">See the customer's order page</a><a class="btn" href="/mail/inbox" target="_blank">See the orders mailbox</a><a class="btn" href="/calls/log" target="_blank">See the phone calls</a><a class="btn" href="/tms/orders" target="_blank">See the transport system</a><a class="btn" href="/settings">Settings</a></header>
+<a class="btn" href="/portal/orders" target="_blank">See the customer's order page</a><a class="btn" href="/mail/inbox" target="_blank">See the orders mailbox</a><a class="btn" href="/calls/log" target="_blank">See the phone calls</a><a class="btn" href="/tms/orders" target="_blank">See the transport system</a></header>
 <main>
 <div id="live">{% include "fragment.html" %}</div>
 <div class="panel"><h2>Add your own job to the list</h2>
@@ -14,14 +14,7 @@
 <h3>{{ title }}</h3>{% for name, state, what in items %}<div class="connrow {{ state }}"><div><b>{{ name }}</b><div class="sub">{{ what }}</div></div>
 <span class="badge {{ 'good' if state == 'working' else 'muted' }}">{{ '&#10003; Working now'|safe if state == 'working' else 'Planned, not built yet' }}</span></div>{% endfor %}</div>{% endfor %}
 </div></div>
-<div class="panel"><h2>Next (not built yet)</h2><div class="nextcards">
-<div class="nextcard"><b>Reviewer's verdicts page</b><span>Every verdict in one list, with the differences side by side, and two buttons: "Reviewer is right" and "Reviewer is wrong, here is why".</span></div>
-<div class="nextcard"><b>Learning from more kinds of correction</b><span>Today only a corrected order detail is remembered. Next: a "no" with a reason, and an overruled verdict.</span></div>
-<div class="nextcard"><b>Support-desk tickets as a way in</b><span>Checker reading a customer-service ticket queue the same way it reads the mailbox.</span></div>
-<div class="nextcard"><b>Passwords in a vault</b><span>The agents fill in passwords without ever seeing them, using H's vault.</span></div>
-</div></div>
-<p class="note">Everything here is a demo. The haulier, the customers, the transport system, the customer's order website, the mailbox and the phone system are pretend, and the data is invented.
-The work on screen is done by H Company agents (H Agents API), each in a real web browser. The phone call is turned into text by ElevenLabs.</p>
+<p class="note">Demo: invented companies and data. Work on screen is done by H Company agents.</p>
 </main>
 <script>
 const live = document.getElementById('live');
@@ -29,11 +22,20 @@ const baseTitle = document.title;
 function count(){ const n = +(document.getElementById('needcount') || {dataset:{n:0}}).dataset.n; document.title = (n ? '(' + n + ') Waiting for your yes \u00b7 ' : '') + baseTitle; }
 let loadedAt = performance.now();
 // countdowns: the page is told how many seconds are left and counts them down itself between refreshes
-function tick(){ document.querySelectorAll('[data-left]').forEach(el => { el.textContent = Math.max(0, Math.ceil(el.dataset.left - (performance.now() - loadedAt) / 1000)); }); }
-async function refresh(){ try{ const r = await fetch('/fragment'); if(r.ok && !document.querySelector('#live details[open]')) { live.innerHTML = await r.text(); loadedAt = performance.now(); count(); tick(); } }catch(e){} }
+let zoomed = null;
+function applyZoom(){ const box = document.querySelector('.shots'); if(!box) return; const t = zoomed && box.querySelector('.shotbox[data-job="' + zoomed + '"]');
+  box.classList.toggle('zoomed', !!t); box.querySelectorAll('.shotbox').forEach(x => x.classList.toggle('z', x === t)); if(!t) zoomed = null; }
+function tick(){ const gone = (performance.now() - loadedAt) / 1000;
+  document.querySelectorAll('[data-left]').forEach(el => { el.textContent = Math.max(0, Math.ceil(el.dataset.left - gone)); });
+  document.querySelectorAll('[data-drain]').forEach(el => { el.style.width = Math.max(0, Math.min(100, (el.dataset.drain - gone) / el.dataset.total * 100)) + '%'; }); }
+async function refresh(){ try{ const r = await fetch('/fragment'); if(r.ok && !document.querySelector('#live details[open]:not(#steps)')) { const open = !!document.querySelector('#steps[open]'); live.innerHTML = await r.text(); if(open) document.getElementById('steps').setAttribute('open', ''); loadedAt = performance.now(); count(); tick(); applyZoom(); } }catch(e){} }
 count(); setInterval(tick, 200);
 async function post(url, body){ const r = await fetch(url, {method:'POST', body: body || null}); if(!r.ok){ alert(await r.text()); } refresh(); }
-document.addEventListener('click', e => { const b = e.target.closest('[data-post]'); if(!b) return;
+document.addEventListener('keydown', e => { if(e.key === 'Escape'){ zoomed = null; applyZoom(); } });
+document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if(c){ document.getElementById(c.dataset.close).removeAttribute('open'); return; }
+  if(e.target.closest('[data-unzoom]')){ zoomed = null; applyZoom(); return; }
+  const sb = e.target.closest('.shotbox'); if(sb){ zoomed = zoomed === sb.dataset.job ? null : sb.dataset.job; applyZoom(); return; }
+  const b = e.target.closest('[data-post]'); if(!b) return;
   if(b.dataset.confirm && !confirm(b.dataset.confirm)) return; b.disabled = true;
   let body = null; if(b.dataset.field){ body = new FormData(); body.append(b.dataset.field, b.dataset.value); }
   if(b.dataset.form){ body = new FormData(); b.closest('.fixform').querySelectorAll('input').forEach(i => body.append(i.name, i.value)); b.closest('details').removeAttribute('open'); }

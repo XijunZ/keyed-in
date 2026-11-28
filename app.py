@@ -169,6 +169,9 @@ def create_app():
                                          (role, engine.mode()))["n"]})
         sessions = db.q("SELECT * FROM jobs WHERE kind!='hold' ORDER BY id DESC LIMIT 9")
         for j in sessions:
+            said = db.one("SELECT text FROM narration WHERE job_id=? ORDER BY id DESC LIMIT 1", (j["id"],))
+            j["caption"] = said["text"] if said else KIND_LABELS.get(j["kind"], j["kind"])
+            j["on"] = j["status"] in ("running", "awaiting_approval")
             j["shot"] = abs(hash(j.get("shot_url") or "")) % 100000 if j.get("shot_url") else None
             j["tech"] = TECH_LABELS.get(j["kind"], j["kind"])
             j["age"] = int(now - j["started"]) if j["started"] and j["status"] in ("running", "awaiting_approval") else None
@@ -185,6 +188,19 @@ def create_app():
         first = (f"/approve/{appr_wait[0]['token']}" if appr_wait else "") or \
             (f"/order/{ask_wait[0]['meta']['ask_token']}" if ask_wait and ask_wait[0]["meta"].get("ask_token") else "") or \
             (f"/reply/{tell_wait[0]['token']}" if tell_wait else "")
+        # the agents' screens: every one that is working now (two across), else the last two seen
+        with_shot = [j for j in sessions if j.get("shot_url")]
+        stage = [j for j in with_shot if j["on"]][:4] or with_shot[:2]
+        # decisions drawn over the screens: countdowns first, then what waits for a yes
+        decisions = [dict(kind="timer", text=t["label"], left=t["left"], stop=f"/act/stop/{t['key']}") for t in timers]
+        decisions += [dict(kind="ask", text=f"Shall Logger type in order {o['portal_ref']}?",
+                           yes=f"/act/yes/{o['portal_ref']}", no=f"/act/no/{o['portal_ref']}") for o in ask_wait]
+        decisions += [dict(kind="link", text="Your customer changed an order. OK to change it?",
+                           link=f"/approve/{a['token']}") for a in appr_wait]
+        decisions += [dict(kind="ask", text=f"Shall Responder tell {r['to_name']} that {r['portal_ref']} is booked?",
+                           yes=f"/act/tellyes/{r['portal_ref']}", no=f"/act/tellno/{r['portal_ref']}") for r in tell_wait]
+        why = {"Changes a system": "", "Reaches a customer": "", "Reaches our own team": ""}
+        groups = [(g, [(k, label) for k, label, group in engine.DECISIONS if group == g]) for g in why]
         says = db.q("SELECT n.*, j.portal_ref FROM narration n LEFT JOIN jobs j ON j.id=n.job_id "
                     "WHERE n.at>? ORDER BY n.id DESC LIMIT 6", (time.time() - 900,))
         watch = next((j["view_url"] for j in reversed(active) if j.get("view_url")), "")
@@ -196,6 +212,8 @@ def create_app():
                     watching=engine.watch_state(), lanes=lanes, sessions=sessions, feed=feed,
                     pending_replies=pending_replies, in_use=len(active), limit=config.MAX_PARALLEL_RUNS,
                     asking=asking, first_waiting=first, mode_name=engine.mode_name(), timers=timers,
+                    stage=stage, decisions=decisions[:4], more_decisions=max(0, len(decisions) - 4),
+                    groups=groups, policy=engine.policy(),
                     needs=len(ask_wait) + len(appr_wait) + len(tell_wait), tell_waiting=len(tell_wait),
                     auto_seconds=config.AUTO_SECONDS,
                     web_asking=len([o for o in ask_wait if o.get("source") == "portal"]),
@@ -227,6 +245,10 @@ def create_app():
             engine.answer_all_website_orders()
         elif what == "stop" and ref:          # a person stops a countdown: that step now waits for a yes
             engine.stop_timer(ref)
+        elif what == "set" and ref:           # one line of "choose step by step", as kind:ask or kind:auto
+            kind, _, value = ref.partition(":")
+            if value in ("ask", "auto"):
+                engine.set_policy(kind, value)
         elif what == "stopall":
             engine.stop_all()
         elif what == "setall":                # the two-way switch: ask me every time / work on your own

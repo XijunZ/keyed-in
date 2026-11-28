@@ -157,3 +157,37 @@ background:#fff;font-size:15px}.way b{display:block;font-size:20px;margin-bottom
 .way.on,.way.on:hover{border-color:var(--brand);background:var(--brand);color:#fff}.way.on span{color:#dbe6f0}
 .setrow{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}.setrow:last-child{border:0}
 .setwhat{flex:1;min-width:240px;font-size:16px}.setrow button.on,.setrow button.on:hover{background:var(--brand);color:#fff;border-color:var(--brand);font-weight:700}
+
+/* 14:40 rework: whole width, equal split, large agent screens with captions, one mode switch, draining time bar */
+main{max-width:none}.cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.techbox{max-height:calc(100vh - 20px);overflow:auto}
+.modebox{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:16px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.seg{display:inline-flex;border:2px solid var(--brand);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;margin:0;background:#fff;color:var(--brand);font-weight:700;padding:6px 12px;min-width:150px;text-align:center}
+.seg button.on,.seg button.on:hover{background:var(--brand);color:#fff}.seg.big button{font-size:16px;padding:10px 16px;min-width:210px}
+.modesay{flex:1;min-width:220px;font-size:15px}
+#steps{width:100%}#steps summary{cursor:pointer;color:var(--brand);font-weight:700;font-size:14px;display:inline-block;padding:4px 0}
+#steps[open]{border-top:1px solid var(--line);padding-top:6px}
+.stepgroup{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:10px 0 2px}
+.steprow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);flex-wrap:wrap;font-size:15px}
+.drain{display:inline-block;width:110px;height:12px;background:#0b254522;border-radius:6px;overflow:hidden;vertical-align:middle}
+.drain i{display:block;height:100%;width:100%;background:var(--bad);transition:width .2s linear}.drain.wide{flex:1;min-width:120px;width:auto;height:16px;display:block}
+.stage{margin:8px 0}.stageempty{border:1px dashed #36506e;border-radius:8px;padding:40px 12px;text-align:center;color:#9db3c8}
+.shots{grid-template-columns:repeat(2,1fr);position:relative}.shots.n1{grid-template-columns:1fr}
+.shotbox{position:relative;cursor:zoom-in;font-size:13px}.shotbox img{height:auto;aspect-ratio:16/10}
+.shots.dimmed .shotbox img{opacity:.35}
+.cap{position:absolute;left:0;right:0;bottom:0;background:rgba(8,24,44,.88);color:#fff;padding:6px 8px;display:flex;align-items:center;gap:6px}
+.cap .captext{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;padding:0}.cap .capstep{color:#b9cad8;font-size:11px;padding:0}
+.cap .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);padding:0;flex:none;animation:pulse 1.2s ease-in-out infinite}
+.shots.zoomed{grid-template-columns:1fr}.shots.zoomed .shotbox:not(.z){display:none}.shots.zoomed .shotbox{cursor:zoom-out;font-size:15px}
+.shots.zoomed .shotbox img{object-fit:contain;aspect-ratio:auto;max-height:62vh}
+.backall{display:none;position:absolute;top:8px;left:8px;z-index:2;font-weight:700}.shots.zoomed .backall{display:inline-block}
+.decs{display:grid;gap:8px;margin-bottom:8px}
+.deccard{background:var(--accent);color:var(--brand);border-radius:10px;padding:10px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:17px;font-weight:700;box-shadow:0 0 0 3px rgba(230,159,0,.35)}
+.deccard .dectext{flex:1 1 100%}.decnum{font-size:26px}
+.yesbtn{background:var(--good);border-color:var(--good);color:#fff;font-weight:800;font-size:17px;padding:8px 22px;border-radius:10px;text-decoration:none}
+.nobtn{background:#fff;border:2px solid var(--bad);color:var(--bad);font-weight:800;font-size:17px;padding:8px 22px;border-radius:10px}
+.deccard{font-family:var(--tb-font,system-ui,-apple-system,"Segoe UI",sans-serif);font-size:16px;padding:8px 12px;flex-wrap:nowrap}
+.deccard .dectext{flex:1 1 auto}.deccard .drain.wide{flex:0 0 150px}.countcard .drain{width:70px;flex:none}
+.deccard .stopbtn{font-size:16px;padding:7px 18px}.deccard .yesbtn,.deccard .nobtn{font-size:15px;padding:6px 16px}
+.steprow .seg button{min-width:0}.steprow>span:first-child{flex:1;min-width:200px}

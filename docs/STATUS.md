@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 14:32 GMT, Sat 28 Nov 2026
+Last updated: 14:55 GMT, Sat 28 Nov 2026
 
 ## In one paragraph
 Four computer-use agents (Checker, Logger, Reviewer, Responder), each its own H Agents API session, work four
@@ -9,13 +9,47 @@ decides** (the Settings page): by default the board stops for a person's yes bef
 or sent ("Ask me every time"); in "Work on your own" each of those steps shows an 8-second countdown with a
 Stop button and goes ahead if nobody stops it. Both modes ran live today on the real H agent. Live agent runs today: 240 in all; 230 finished; 9 were stopped by us on purpose; 1 ended with an answer our own check wrongly rejected. Of the finished ones, three gave a wrong or oddly packed answer early in the day (caught and guarded), and since 14:01 the mailbox reading's answer has arrived damaged five times out of five (see "Found in live runs and fixed"): the board now recovers it or asks a person, and never takes it as "no new emails".
 
+## Board rework after the owner's look (14:35 to 14:40, live in the 14:36 run below)
+- **Gone from the page:** the "Next (not built yet)" cards and the long footer (one short line now). No vault card.
+- **One mode control:** a single two-part switch, "Ask me every time | Work on your own", with the sentence for
+  the chosen mode beside it. "Choose step by step" opens a panel in place under it (same two-part switch on each
+  line, grouped "Changes a system / Reaches a customer / Reaches our own team", and a Done button). The separate
+  Settings page still answers at `/settings` but nothing links to it.
+- **Equal split, whole width.** Left: plain-words board. Right: "H Company agents at work", with the agents'
+  live screens as the biggest thing: two across (one fills the width when only one is working), each with a
+  caption bar over the picture (agent, a pulsing dot while working, the current action in plain words from the
+  real session events, the step count). **Click a screen to zoom it**; "Back to all" or Esc returns; it keeps
+  updating while zoomed. The session rows and the event feed are below.
+- **Decisions over the screens:** amber cards at the top of the screen area. In "Work on your own": the step, a
+  time bar that drains over the 8 seconds, the seconds left and one **Stop**; the screens dim while a countdown
+  runs. In "Ask me every time": the question with **Yes** and **No**. The same draining bar is in the top amber
+  bar and on the phone-sized page; answering in any place clears all of them.
+- **Cut (not built):** the brief green/grey/red result flashes after a decision; a ring-shaped timer; the vault.
+- Screenshots: `docs/screens/board-1920.jpg`, `board-1920-zoomed.jpg`, `board-1440.jpg`,
+  `board-1440-countdown.jpg` (all from the live 14:36 run).
+
+## Live run on the reworked board and the newest mock-site look, "Work on your own" (14:36 to 14:55 GMT)
+Hands-free from a clean start (`scripts/demo_run.py`), with no help from me. **40 agent runs, all completed,
+18 min 12 s. Every flow ran:** three website orders, the emailed order (stopped, corrected, yes), a second email
+with the learned pick-up place applied by itself, the phone call (ElevenLabs), and a change to a booked order.
+- First countdown cards at 0:52, nothing typed. Eight-second holds measured: 8.1 to 8.4 s for each step that had
+  a free session; longer (9.6 to 31.6 s) only where the step then queued for one of the three sessions. None early.
+- Log: 13 × `WORKING ON ITS OWN`, 12 × `AUTO-APPROVED AFTER 8 s (NO OBJECTION)`, 1 × `STOPPED BY A PERSON`,
+  1 × `HUMAN APPROVAL GIVEN`.
+- **The mailbox and phone readings arrived damaged three times again** (the form empty); **all three were
+  recovered by the board** from the agent's own written answer, nothing went to a person and nothing was lost.
+- Timings: website orders told by 6:06; emailed order emailed by 7:19; second email and phone call done by
+  14:10; the change done and the customer told again by 18:12. Longer than the 14:05 run (15:30) mainly
+  because the two new orders and the change ran one after the other this time.
+- No mock site was reverted: the restyled sites ran every flow with the usual step counts (typing in 13 to 15
+  steps, read-backs 5).
+
 ## Recording the video: which mode, the first screen, and two minutes
 **Record in "Work on your own".** The board is left at a clean start in that mode.
-**First screen:** http://localhost:5057 on this Mac. Top: the dark header with "Settings". Left: "What is
-happening now" with the big button; the four agent lanes; under them the line "**Work on your own.** Each step
-waits 8 seconds so you can stop it, then goes ahead." with the two-way switch; then the orders. Right: "H Company
-agents at work". To show the choice itself, open **Settings** first (five seconds): the two-way switch, the lines
-grouped by "Changes a system / Reaches a customer / Reaches our own team", and "Never needs a yes".
+**First screen:** http://localhost:5057 on this Mac, full width. Left half: "What is happening now" with the
+big button; the four agent lanes; the two-part switch with "Work on your own" filled; then the orders. Right
+half: "H Company agents at work" with the agents' screens. To show the choice itself, click **Choose step by
+step** under the switch (five seconds), then **Done**.
 
 **Two minutes, live, in "Work on your own"** (timings from the 14:05 rehearsal):
 | Clock | What to do | What appears |
@@ -293,10 +327,8 @@ public-record link beside every replay; fresh-history public copy.
 - Misread guards (dropped digit, missing row, proof misread).
 
 ## Not verified, and open points for the owner
-- **The last code changes after the 14:05 rehearsal** ran in local checks and in the short "Ask me every time"
-  run, not in a second full "Work on your own" run: the wider recovery of a lost answer; the answer forms asking
-  for their list again; two spoken lines and the phone-page headings worded for "Work on your own"; the link
-  from the countdown bar to the phone-sized page; the countdown bar in amber.
+- The board rework and every change before it ran in the full 14:36 live run. Not run live: "Choose step by
+  step" with a mix of settings (local checks only).
 - **The mock sites' new look** is another session's work. The version loaded at 14:05 ran live in the 14:05
   rehearsal (every flow). That session went on editing until about 14:16; the newer version is what runs now
   (second pass: small decorative icons and initials). It ran live only in the short run below

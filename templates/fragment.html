@@ -5,7 +5,7 @@
   <span class="waittext"><b>Working on its own.</b> Each step below goes ahead when its countdown ends. Press Stop and it waits for your yes instead.</span>
   {% if timers[0].phone %}<a class="btn" href="{{ timers[0].phone }}" target="_blank">See it on a phone-sized page</a>{% endif %}
   {% if timers|length > 1 %}<button class="btn" data-post="/act/stopall">Stop all {{ timers|length }}</button>{% endif %}
-  <div class="countcards">{% for t in timers %}<div class="countcard"><span class="counttext">{{ t.label }} in</span><span class="countnum" data-left="{{ '%.1f'|format(t.left) }}">{{ t.left|round(0, 'ceil')|int }}</span><button class="stopbtn" data-post="/act/stop/{{ t.key }}">Stop</button></div>{% endfor %}</div>
+  <div class="countcards">{% for t in timers %}<div class="countcard"><span class="counttext">{{ t.label }} in</span><span class="drain"><i data-drain="{{ '%.1f'|format(t.left) }}" data-total="{{ auto_seconds }}"></i></span><span class="countnum" data-left="{{ '%.1f'|format(t.left) }}">{{ t.left|round(0, 'ceil')|int }}</span><button class="stopbtn" data-post="/act/stop/{{ t.key }}">Stop</button></div>{% endfor %}</div>
 </div>{% endif %}
 {% if needs %}<div class="waitbar">
   <span class="waitflag">&#9873;</span>
@@ -47,12 +47,18 @@
 </div>{% if not loop.last %}<div class="lanearrow">&rarr;</div>{% endif %}{% endfor %}
 </div>
 
-<div class="askmode">{% if mode_name == 'ask' %}<b>Ask me every time.</b> Nothing is typed, changed or sent without your yes.
-  {% elif mode_name == 'auto' %}<b>Work on your own.</b> Each step waits {{ auto_seconds }} seconds so you can stop it, then goes ahead.
-  {% else %}<b>A mix.</b> Some steps wait for your yes; others go ahead after {{ auto_seconds }} seconds unless you stop them.{% endif %}
-  <span class="askswitch"><button class="{{ 'on' if mode_name == 'ask' }}" data-post="/act/setall" data-field="all" data-value="ask">Ask me every time</button>
-  <button class="{{ 'on' if mode_name == 'auto' }}" data-post="/act/setall" data-field="all" data-value="auto">Work on your own</button>
-  <a class="btn" href="/settings">Settings: choose step by step</a></span></div>
+<div class="modebox">
+  <div class="seg big"><button class="{{ 'on' if mode_name == 'ask' }}" data-post="/act/setall" data-field="all" data-value="ask">Ask me every time</button><button class="{{ 'on' if mode_name == 'auto' }}" data-post="/act/setall" data-field="all" data-value="auto">Work on your own</button></div>
+  <div class="modesay">{% if mode_name == 'ask' %}Nothing is typed, changed or sent without your yes.
+  {% elif mode_name == 'auto' %}Each step waits {{ auto_seconds }} seconds so you can stop it, then goes ahead.
+  {% else %}A mix: some steps wait for your yes, others go ahead after {{ auto_seconds }} seconds unless you stop them.{% endif %}</div>
+  <details id="steps"><summary>Choose step by step &#9662;</summary>
+    {% for group, rows in groups %}<div class="stepgroup">{{ group }}</div>
+    {% for kind, label in rows %}<div class="steprow"><span>{{ label }}</span><div class="seg"><button class="{{ 'on' if policy[kind] == 'ask' }}" data-post="/act/set/{{ kind }}:ask">Ask me</button><button class="{{ 'on' if policy[kind] == 'auto' }}" data-post="/act/set/{{ kind }}:auto">Go ahead after {{ auto_seconds }} seconds</button></div></div>{% endfor %}
+    {% if not rows %}<div class="steprow"><span>Send a message to your planners or drivers</span><span class="badge muted">Planned. It will ask you first.</span></div>{% endif %}{% endfor %}
+    <div class="steprow"><span class="sub">Looking and checking change nothing, so the agents always do them.</span><button class="primary" data-close="steps">Done</button></div>
+  </details>
+</div>
 
 <div class="panel" id="orders"><h2>Your customers' orders</h2>
 {% if orders %}<table class="orders"><tr><th>Order</th><th>What it is</th><th>Where it stands</th><th></th></tr>
@@ -159,12 +165,20 @@
 
 <div class="tech"><div class="techbox">
   <div class="techhead"><b>H Company agents at work</b><span class="techuse {{ 'hot' if in_use }}">{{ in_use }} of {{ limit }} sessions running</span></div>
-  <div class="technote"><b>Technical view, for the curious. You do not need this side to use the board.</b><br>Every row is a real H Agents API session ({{ 'live' if mode == 'live' else 'practice mode: no sessions' }}). Each agent is its own session with its own instructions; this board passes work between them.</div>
-  {% set shown = (sessions|selectattr('shot')|list)[:3] %}
-  {% if shown %}<div class="shots">{% for j in shown %}<a class="shotbox {{ 'live' if j.status in ('running', 'awaiting_approval') }}" href="{{ j.view_url or j.replay_url or '#' }}" target="_blank">
+  <div class="stage">
+  {% if decisions %}<div class="decs">{% for d in decisions %}<div class="deccard">
+    <div class="dectext">{{ d.text }}{% if d.kind == 'timer' %} in <b class="decnum" data-left="{{ '%.1f'|format(d.left) }}">{{ d.left|round(0, 'ceil')|int }}</b>{% endif %}</div>
+    {% if d.kind == 'timer' %}<span class="drain wide"><i data-drain="{{ '%.1f'|format(d.left) }}" data-total="{{ auto_seconds }}"></i></span><button class="stopbtn" data-post="{{ d.stop }}">Stop</button>
+    {% elif d.kind == 'ask' %}<button class="yesbtn" data-post="{{ d.yes }}">Yes</button><button class="nobtn" data-post="{{ d.no }}">No</button>
+    {% else %}<a class="yesbtn" href="{{ d.link }}" target="_blank">Say yes or no</a>{% endif %}</div>{% endfor %}
+    {% if more_decisions %}<div class="dim">and {{ more_decisions }} more, in the bar at the top</div>{% endif %}</div>{% endif %}
+  {% if stage %}<div class="shots n{{ stage|length }} {{ 'dimmed' if timers }}">{% for j in stage %}<div class="shotbox {{ 'live' if j.on }}" data-job="{{ j.id }}">
     <img src="/shot/{{ j.id }}?v={{ j.shot }}" alt="The agent's browser">
-    <span><span class="role r{{ j.role }}">{{ j.role }}</span>{{ j.portal_ref or '' }} {{ 'live' if j.status in ('running', 'awaiting_approval') else 'last screen' }}</span></a>{% endfor %}</div>
-  <div class="dim" style="margin:-2px 0 8px">The agents' cloud browsers, as H's platform reports them at each step.</div>{% endif %}
+    <div class="cap"><span class="role r{{ j.role }}">{{ j.role }}</span>{% if j.on %}<span class="dot"></span>{% endif %}<span class="captext">{{ j.portal_ref ~ ': ' if j.portal_ref }}{{ j.caption }}</span><span class="capstep">{{ ('step ' ~ j.steps) if j.steps }}{{ '' if j.on else ' · last screen' }}</span></div></div>{% endfor %}
+    <button class="backall" data-unzoom="1">&larr; Back to all</button></div>
+  <div class="dim" style="margin:2px 0 8px">The agents' cloud browsers, as H's platform reports them at each step. Click a screen to make it bigger.</div>
+  {% else %}<div class="stageempty">The agents' screens appear here when they start work.</div>{% endif %}
+  </div>
   <table class="techruns"><tr><th>agent</th><th>run</th><th>order</th><th>status</th><th>steps</th><th>s</th><th></th></tr>
   {% for j in sessions %}<tr class="{{ 'live' if j.status in ('running', 'awaiting_approval') }}">
     <td><span class="role r{{ j.role }}">{{ j.role or '-' }}</span></td>

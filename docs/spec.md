@@ -140,7 +140,11 @@ supervisor code. Nothing was copied: no vendor name, logo, colour, screenshot or
 - **Yes/no pages** (`/order/<link>` for typing an order in, `/approve/<link>` for a change, `/reply/<link>` for
   telling a customer): phone-sized, each with a "Next one waiting" link. While a countdown runs they show the
   countdown and one Stop button instead.
-- **Settings** (`/settings`, this computer only): who decides, as described under "Who decides" above.
+- **Who decides, on the board itself:** one two-part switch under the lanes and a "Choose step by step" panel
+  that opens in place (the `/settings` page still answers but nothing links to it).
+- **The agents' screens** fill the top of the right half, two across, each with a caption of the current action;
+  click one to zoom. Decisions are drawn over them as amber cards: Yes/No, or in "Work on your own" a draining
+  time bar with the seconds left and Stop. These are drawn on our own page, never sent into the agent's browser.
 - **Mock TMS** (`/tms/...`), **mock customer page** (`/portal/...`), **mock orders mailbox** (`/mail/...`) and
   **mock phone system** (`/calls/...`): what the agents operate.
 
