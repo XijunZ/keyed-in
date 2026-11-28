@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keyed In · Every order, answered</title>
+<meta name="description" content="AI agents that take customer orders from web, email and phone, type them in, check them and reply, with one board that tracks every step. Built on H Company's Agents API.">
+<meta property="og:title" content="Keyed In · Every order, answered">
+<meta property="og:description" content="AI agents that take customer orders from web, email and phone, type them in, check them and reply. Built on H Company's Agents API.">
+<meta property="og:image" content="https://xijunz.github.io/keyed-in/assets/cover.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<style>
+:root{--navy:#0F2742;--ink:#0F1B2D;--muted:#4A5568;--accent:#F09A3E;--accent-text:#A8500F;--bg:#F7F8FA;--card:#fff;--line:#DDE1E7;--ok:#0B6B58}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Helvetica Neue",Helvetica,Arial,system-ui,sans-serif;color:var(--ink);background:var(--bg);line-height:1.5}
+a{color:var(--accent-text)}
+header{background:var(--navy);color:#fff}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+.top{display:flex;align-items:center;justify-content:space-between;padding:18px 0;gap:16px;flex-wrap:wrap}
+.top img{height:38px;background:#fff;border-radius:8px;padding:4px 10px}
+.top nav{display:flex;flex-wrap:wrap;gap:6px 18px}
+.top nav a{color:#C9D3DF;text-decoration:none;font-size:15px;padding:6px 0}
+.hero{padding:44px 0 56px}
+h1{font-size:clamp(40px,7vw,76px);line-height:1.03;letter-spacing:-2px;margin:0 0 18px;font-weight:800}
+h1 em{font-style:normal;color:var(--accent)}
+.lede{font-size:clamp(18px,2.4vw,23px);color:#C9D3DF;max-width:760px;margin:0 0 26px}
+.btn{display:inline-block;background:var(--accent);color:var(--navy);font-weight:700;text-decoration:none;padding:13px 20px;border-radius:8px;margin:0 10px 10px 0}
+.btn.ghost{background:transparent;color:#fff;border:1.5px solid #5F7691}
+section{padding:46px 0;border-bottom:1px solid var(--line)}
+h2{font-size:clamp(24px,3.4vw,34px);letter-spacing:-.6px;margin:0 0 8px}
+.sub{color:var(--muted);margin:0 0 24px;max-width:780px}
+.video{position:relative;display:block;background:#000;border-radius:12px;overflow:hidden;box-shadow:0 8px 30px rgba(15,39,66,.18)}
+.video img{display:block;width:100%;height:auto}
+.play{position:absolute;left:50%;top:50%;width:92px;height:92px;margin:-46px 0 0 -46px;border-radius:50%;background:var(--accent);box-shadow:0 6px 24px rgba(0,0,0,.45)}
+.play::after{content:"";position:absolute;left:37px;top:27px;border-style:solid;border-width:19px 0 19px 30px;border-color:transparent transparent transparent var(--navy)}
+.video:hover .play,.video:focus-visible .play{transform:scale(1.06)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;border-bottom:4px solid var(--accent)}
+.card h3{margin:0 0 6px;font-size:19px}
+.card p{margin:0;color:var(--muted);font-size:15.5px}
+.tag{display:inline-block;font-size:12.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--ok);margin-bottom:6px}
+figure{margin:0 0 22px}
+figure img{width:100%;border-radius:10px;border:1px solid var(--line);display:block}
+figcaption{color:var(--muted);font-size:14.5px;margin-top:8px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:22px}
+ul{padding-left:20px;margin:0}
+li{margin:6px 0}
+.note{background:#FDF0E1;border-left:4px solid var(--accent);padding:14px 16px;border-radius:6px;color:#3B2A12;font-size:15.5px}
+footer{padding:30px 0 50px;color:var(--muted);font-size:14.5px}
+code{background:#EEF0F3;padding:2px 6px;border-radius:4px;font-size:14px}
+pre{background:var(--navy);color:#E8EEF5;padding:16px;border-radius:10px;overflow:auto;font-size:14px}
+.small{color:var(--muted);font-size:14.5px;margin:10px 0 0}
+.src{font-size:13.5px;color:var(--muted);margin:14px 0 0}
+h1,h2,h3{text-wrap:balance}
+img{max-width:100%;height:auto}
+@media (max-width:560px){h1{letter-spacing:-1px}.hero{padding:26px 0 38px}section{padding:34px 0}.btn{display:block;text-align:center;margin-right:0}.play{transform:scale(.7)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <img src="assets/logo.svg" alt="Keyed In">
+      <nav><a href="#watch">Watch</a><a href="#how">How it works</a><a href="#proof">What ran</a><a href="#run">Run it</a><a href="https://github.com/XijunZ/keyed-in">Code</a></nav>
+    </div>
+    <div class="hero">
+      <h1>Every order,<br><em>answered.</em></h1>
+      <p class="lede">Customer orders arrive by website, email and phone. Keyed In puts four AI agents on the order desk: they type each order into your transport system, check it, and reply to the customer, while you stay in charge.</p>
+      <a class="btn" href="#watch">Watch the demo</a>
+      <a class="btn ghost" href="https://github.com/XijunZ/keyed-in">See the code</a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="watch">
+    <h2>See it work</h2>
+    <p class="sub">Recorded on the day: real H Company computer-use agents working mock business systems with invented data.</p>
+    <a class="video" href="https://drive.google.com/file/d/1NXQHg044SlIoawOLB7ZXCbWFTxYePwoO/view" target="_blank" rel="noopener" aria-label="Play the Keyed In demo video (opens on Google Drive)"><img src="assets/cover.png" alt="" width="1600" height="900"><span class="play" aria-hidden="true"></span></a>
+    <p class="small">The video opens on Google Drive in a new tab.</p>
+  </section>
+
+  <section>
+    <h2>The problem</h2>
+    <p class="sub">A small haulage firm gets a job through a customer's website, an email or a phone call. Then someone has to type the same job again into an old booking system that nothing else can connect to. It is slow, a date or an address is sometimes typed wrong, and the customer waits for a confirmation.</p>
+    <div class="grid">
+      <div class="card"><h3>45,785</h3><p>road haulage firms in the UK, and more than nine in ten (92.5%) have fewer than ten people. Official count, March 2026.</p></div>
+      <div class="card"><h3>43%</h3><p>of hauliers said typing data in by hand is a significant daily burden, in a 2026 survey by the Road Haulage Association and a software firm. Only 9% have systems that are fully joined up.</p></div>
+      <div class="card"><h3>No way in but the screen</h3><p>Small hauliers' systems have no API, meaning no way for other software to talk to them. The work can only be done at the screen, which is what a computer-use agent does.</p></div>
+    </div>
+    <p class="src">Survey source: <a href="https://content.oneadvanced.com/story/2026-technology-and-resilience-benchmark-survey/page/1">2026 Technology and Resilience Benchmark Survey</a> (sample size not published).</p>
+  </section>
+
+  <section id="how">
+    <h2>Four agents, one board</h2>
+    <p class="sub">Each agent is its own session on H Company's Agents API: a real browser, working the screen the way a person would. The board passes work from one to the next and shows every step in plain words.</p>
+    <div class="grid">
+      <div class="card"><span class="tag">1 · Checker</span><h3>Spots the work</h3><p>Reads the customer's website, the shared orders mailbox and the phone log for new and changed orders. The website is read twice, and only lines where both readings agree are acted on.</p></div>
+      <div class="card"><span class="tag">2 · Logger</span><h3>Types it in</h3><p>Enters each order into the transport system, box by box, and saves it.</p></div>
+      <div class="card"><span class="tag">3 · Reviewer</span><h3>Checks it</h3><p>Signs in with a look-only account and reads the saved order back. The program then compares every field with what the customer asked for.</p></div>
+      <div class="card"><span class="tag">4 · Responder</span><h3>Replies</h3><p>After your yes, confirms to the customer on their page, or sends the approved email word for word.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>You choose who decides</h2>
+    <p class="sub">Ask me every time: nothing is typed, changed or sent until you say yes, on the board or on your phone. Or work on your own: each step shows an eight-second countdown with a Stop button, and goes ahead only if nobody stops it.</p>
+    <div class="two">
+      <figure><img src="assets/board-countdown.jpg" alt="The Keyed In board with three countdown cards and Stop buttons" loading="lazy"><figcaption>Working on its own: three orders about to be typed in, each with a draining bar and a Stop button.</figcaption></figure>
+      <figure><img src="assets/board-agents.jpg" alt="The Keyed In board with an agent's live screen zoomed in" loading="lazy"><figcaption>The board on the left in plain words; on the right, H Company agents at work, with each agent's live screen and every run listed.</figcaption></figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>Orders by phone, through ElevenLabs</h2>
+    <p class="sub">A customer's call is turned into text by ElevenLabs speech-to-text. Checker reads the written record on the phone system's page and hands the order on like any other.</p>
+    <figure><img src="assets/phone-elevenlabs.jpg" alt="Mock phone system page showing a call recording and its transcript" loading="lazy"><figcaption>A made-up call, spoken by a standard ElevenLabs computer voice, and its transcript. No real person or company.</figcaption></figure>
+  </section>
+
+  <section>
+    <h2>It remembers your corrections</h2>
+    <p class="sub">Correct a detail of an emailed order before saying yes, and the board keeps it as a plain rule for that customer, gives it to Checker on later runs, and checks it was applied. The rules are listed on the board and can be forgotten with one press. This is remembering corrections; the AI model is not retrained.</p>
+  </section>
+
+  <section id="proof">
+    <h2>What ran on the day</h2>
+    <p class="sub">Numbers from the project's own status notes, written as the day went on.</p>
+    <div class="grid">
+      <div class="card"><h3>240</h3><p>live agent runs on H Company's Agents API. 230 finished, 9 were stopped by us on purpose, and 1 ended with an answer our own check wrongly rejected.</p></div>
+      <div class="card"><h3>Both ways of working</h3><p>"Ask me every time" and "Work on your own" each ran live on the real agent.</p></div>
+      <div class="card"><h3>What went wrong</h3><p>Three early runs gave a wrong or oddly packed answer, and later the mailbox reading's answer kept arriving damaged. The board now recovers it or asks a person, and never takes it as "no new emails".</p></div>
+    </div>
+    <p class="src">Not everything ran live. The full list of what did, what ran only in local checks and what is still open is in <a href="https://github.com/XijunZ/keyed-in/blob/main/docs/STATUS.md">STATUS</a>.</p>
+  </section>
+
+  <section id="run">
+    <h2>Run it yourself</h2>
+    <p class="sub">Keyed In is a small Python app. It starts in practice mode: a script fills the same web forms the agents would, so you can see the whole flow with no key and no cost.</p>
+<pre>git clone https://github.com/XijunZ/keyed-in.git
+cd keyed-in
+python3.12 -m venv .venv &amp;&amp; .venv/bin/pip install -r requirements.txt
+.venv/bin/python app.py</pre>
+    <p>Then open <code>http://localhost:5057</code> on the same computer. Real agent runs need your own H Company API key (they use H credits) and a public address for the mock sites, because the agents' browsers run in H's cloud. The steps are in the <a href="https://github.com/XijunZ/keyed-in#readme">README</a>; the design is in the <a href="https://github.com/XijunZ/keyed-in/blob/main/docs/spec.md">spec</a>.</p>
+    <p class="note"><strong>This page is a project page, not the live product.</strong> The board needs a running server, and real agent runs need an H Company key, so it is shown here by video and screenshots rather than hosted for anyone to press.</p>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p>Built at H Company's Computer Use Agents Hackathon, London, 28 November 2026, on H Company's Agents API, with ElevenLabs for speech. The haulier, its customers, the transport system, the customer website, the mailbox and the phone system are invented, and so is all the data. Keyed In is an independent project and is not endorsed by any company named here.</p>
+</footer>
+</body>
+</html>

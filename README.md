@@ -1,5 +1,7 @@
 # Keyed In
 
+**Live site:** https://xijunz.github.io/keyed-in/ (project page: demo video and screenshots)
+
 Repository: https://github.com/XijunZ/keyed-in
 
 **Typed in for you. Checked, too.** A dispatch desk for small hauliers: an AI agent reads the customer's order
