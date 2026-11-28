@@ -89,6 +89,7 @@ check("portal needs a sign-in", anon.get("/portal/orders").status_code == 302)
 # --- engine, simulated runner ---
 db.init(reset=True)
 db.set_meta("mode", "sim")
+db.set_meta("ask_typing", "never")     # these checks are about the flows; asking first is checked further down
 engine.monitor()
 orders = {o["portal_ref"]: o for o in db.q("SELECT * FROM orders")}
 check("monitor finds the four seeded orders", len(orders) == 4, str(list(orders)))
@@ -379,6 +380,13 @@ packed = {"found": True, "to": "", "subject": "", "body": f"found=true\n\nTo: {r
 check("a read-back with all three values packed into one field is still compared correctly",
       [engine._squash(x) for x in engine._unpack_review(packed)] ==
       [engine._squash(r["to_addr"]), engine._squash(r["subject"]), engine._squash(r["body"])])
+packed2 = {"found": True, "to": "", "subject": "", "body": f"found=true\n\nto = {r['to_addr']}\nsubject = {r['subject']}\nbody = {r['body']}"}
+check("the other packing seen live ('to = ...') is also compared correctly",
+      [engine._squash(x) for x in engine._unpack_review(packed2)] ==
+      [engine._squash(r["to_addr"]), engine._squash(r["subject"]), engine._squash(r["body"])])
+check("an answer for an empty mailbox or call log without its empty list still counts as 'nothing new'",
+      engine.MailAnswer.model_validate({"unread_count": 0}).messages == [] and
+      engine.CallsAnswer.model_validate({"new_count": 0}).calls == [])
 check("a read-back with different words is still caught",
       engine._squash(engine._unpack_review({**packed, "body": packed["body"] + " PS ring me"})[2]) != engine._squash(r["body"]))
 check("a different message is still refused by the mailbox", b"Not sent" in tms_none().post(
@@ -397,7 +405,7 @@ check("the next email from that customer is corrected without being told",
 check("the technical log shows the lesson being given and applied",
       len(db.q("SELECT id FROM agent_log WHERE kind='lesson'")) >= 3)
 check("no to an emailed order: nothing typed, not suggested again",
-      engine.answer_email_order("HT-4482", False) is True and engine.order("HT-4482")["state"] == "dismissed" and
+      engine.answer_email_order("HT-4482", False) is True and engine.order("HT-4482")["state"] == "declined" and
       not db.q("SELECT ref FROM tms_orders WHERE customer_ref='HT-4482'") and
       not any("HT-4482" in c["title"] for c in board.suggestions()))
 engine.forget_lesson(engine.lessons()[0]["id"])
@@ -480,8 +488,63 @@ board.dismiss(sid)
 check("a dismissed suggestion is not made again", board.propose("tight_window", "E", "1", "A suggestion") is None)
 check("every board change is in the history", len(db.q("SELECT id FROM events")) >= 7)
 
+# --- asking before typing an order in: the first thing a person meets ---
+db.init(reset=True)
+db.set_meta("mode", "sim")
+check("by default the board asks before typing any order in", engine.ask_mode() == "every")
+engine.process_all()
+states = {o["portal_ref"]: o["state"] for o in db.q("SELECT portal_ref, state FROM orders")}
+check("after the look, website orders wait for a yes and nothing is typed",
+      [states[r] for r in ("NV-70418", "NV-70419", "NV-70420")] == ["suggested"] * 3 and
+      not db.q("SELECT ref FROM tms_orders WHERE customer_ref LIKE 'NV-7041%' OR customer_ref='NV-70420'") and
+      not db.q("SELECT id FROM jobs WHERE kind IN ('check', 'enter')"))
+page = app.test_client().get("/fragment").get_data(as_text=True)
+check("the waiting bar is on the board and says how many (three website orders and one emailed)",
+      "Waiting for your yes: 4 things" in page and
+      "Yes, type in all 3" in page and page.count("waiting for you") >= 1)
+check("the approval is in the technical log in capitals",
+      len(db.q("SELECT id FROM agent_log WHERE text LIKE 'HUMAN APPROVAL ASKED%'")) == 4)
+tok = engine.order("NV-70418")["meta"]["ask_token"]
+ph = app.test_client()
+check("each request has a phone-sized page reachable through the public address",
+      b"Shall I type this order in?" in ph.get(f"/order/{tok}", headers=pub).data)
+ph.post(f"/order/{tok}", data={"decision": "no"})
+check("no on the phone page: nothing is typed, and the board says so",
+      engine.order("NV-70418")["state"] == "declined" and
+      "You said no. Nothing was typed in" in app.test_client().get("/fragment").get_data(as_text=True) and
+      not db.q("SELECT ref FROM tms_orders WHERE customer_ref='NV-70418'"))
+check("the refusal is in the technical log", db.q("SELECT id FROM agent_log WHERE text LIKE 'HUMAN APPROVAL REFUSED%'"))
+check("the phone page offers the next one waiting", b"Next one waiting for you" in ph.get(f"/order/{tok}").data)
+app.test_client().post("/act/yesall")
+for _ in range(120):
+    time.sleep(0.05)
+    if all(engine.order(r)["state"] == "proved" for r in ("NV-70419", "NV-70420")) and not engine.active_jobs():
+        break
+check("one yes for all types the rest in and proves them",
+      [engine.order(r)["state"] for r in ("NV-70419", "NV-70420")] == ["proved", "proved"] and
+      engine.order("NV-70418")["state"] == "declined")
+app.test_client().post("/act/enter/NV-70418")
+for _ in range(120):
+    time.sleep(0.05)
+    if engine.order("NV-70418")["state"] == "proved" and not engine.active_jobs():
+        break
+check("a refused order can be typed in after all", engine.order("NV-70418")["state"] == "proved")
+engine.monitor()
+check("a later look does not ask again about orders already answered",
+      not db.q("SELECT 1 FROM orders WHERE state='suggested' AND source='portal'"))
+db.init(reset=True)
+db.set_meta("mode", "sim")
+app.test_client().post("/act/askmode", data={"mode": "unusual"})
+engine.monitor()
+states = {o["portal_ref"]: o["state"] for o in db.q("SELECT portal_ref, state FROM orders")}
+usual = [r for r in ("NV-70418", "NV-70419", "NV-70420") if not engine.unusual(engine.order(r)["data"])]
+check("with 'only when unusual', ordinary orders are not asked about and unusual ones are",
+      all(states[r] == "new" for r in usual) and
+      all(states[r] == "suggested" for r in ("NV-70418", "NV-70419", "NV-70420") if r not in usual), str(states))
+
 # --- desk pages ---
 db.init(reset=True)
+db.set_meta("ask_typing", "never")
 c = app.test_client()
 check("desk page loads", c.get("/").status_code == 200)
 c.post("/act/process")

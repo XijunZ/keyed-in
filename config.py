@@ -70,7 +70,7 @@ CONFIRM_BACK = os.getenv("CONFIRM_BACK", "1") == "1"
 MANUAL_MINUTES_PER_ORDER = 6
 
 # What the public address may serve. Default: the two mock sites only. The desk stays on this computer.
-PUBLIC_PATHS = tuple(os.getenv("PUBLIC_PATHS", "/tms,/portal,/mail,/calls,/healthz,/approve/,/reply/,/static/").split(","))
+PUBLIC_PATHS = tuple(os.getenv("PUBLIC_PATHS", "/tms,/portal,/mail,/calls,/healthz,/approve/,/reply/,/order/,/static/").split(","))
 
 # --- Connections panel: where work comes in and where it goes out. Honest labels: only "working" ones work. ---
 CONNECTIONS_IN = [

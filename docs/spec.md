@@ -30,19 +30,27 @@ next one, and it stops for a person's yes where something is carried out.
 | **Responder** | Tells the customer: marks the order confirmed on their page, or sends the approved email from the mock outbox. | customer page, mailbox | Only after a person's yes. |
 
 **Hand-offs** (each one is a plain line on the left of the board and a line in the technical log on the right):
-Checker finds an order → Reviewer looks first → Logger types it in → Reviewer reads it back and our code compares
+Checker finds an order → a person says yes → Reviewer looks first → Logger types it in → Reviewer reads it back and our code compares
 every field → the board asks a person "Shall I tell the customer?" → Responder tells them → Reviewer (for an
 email) or Checker's next look (for the customer's page) confirms what the customer was told.
 Nothing is marked done until Reviewer has passed it, and Responder does nothing until Reviewer has passed it and a
 person has said yes.
 
-**Human yes gates** (each a big yes/no on the board or a phone-sized page, and a line in the log):
-1. before Logger changes an order that is already booked (that yes also covers telling the customer it is done);
-2. before Logger types in an order that arrived by email or phone (free text can be misread, a call misheard);
+**Human yes gates** (each a big yes/no on the board or a phone-sized page, an amber "Waiting for your yes" bar
+across the top of the board, a "waiting for you" lane, and a HUMAN APPROVAL line in the log):
+1. **before Logger types any order in**, whether it came from the website, an email or a phone call. This is the
+   first thing a person meets, about a minute after pressing the big button: "Checker found 3 new orders. Shall I
+   type them in?" with one yes for all website orders, or yes and no per order;
+2. before Logger changes an order that is already booked (that yes also covers telling the customer it is done);
 3. before Responder tells a customer anything.
-Each gate is enforced by the program or the mock tool, not by asking the agent nicely: the Logger and Responder
-runs for gates 2 and 3 are not started until the yes exists; the transport system refuses a change without a
-one-time code tied to the approved change; the outbox refuses any message that is not the approved one, word for word.
+A setting under the lanes, "Ask me before typing orders in: every time / only when something looks unusual",
+lets a planner who has come to trust the agents relax gate 1 for ordinary website orders (unusual means a
+pick-up less than six hours away, or more than one full load). It starts on "every time". Emailed and phoned
+orders, changes and anything told to a customer always wait for a yes.
+Each gate is enforced by the program or the mock tool, not by asking the agent nicely: Logger and Responder runs
+are not started until the yes exists; the transport system refuses a change without a one-time code tied to the
+approved change; the outbox refuses any message that is not the approved one, word for word. After a no, the
+board and the log say plainly that nothing was typed, changed or sent.
 
 **Four kinds of work with the same four agents:** (a) a new order on the customer's website, (b) a changed order,
 (c) an order that arrives by email, (d) an order taken over the phone.
@@ -106,12 +114,14 @@ status types side by side (planning status, delivered status); an audit trail ta
 supervisor code. Nothing was copied: no vendor name, logo, colour, screenshot or text; the look is original.
 
 ## Screens
-- **Board** (`/`), two halves. Left, in plain words for the planner: what is happening now, the four agents as
+- **Board** (`/`). Across the top, whenever something waits for the person, an amber bar: "Waiting for your
+  yes: N things". Below it, two halves. Left, in plain words for the planner: what is happening now, the four agents as
   lanes, the orders with a plain status and any yes/no waiting, the "needs a person" list, three numbers.
   Right, technical on purpose: "H Company agents at work", one row per real session (agent, model, status, steps,
   seconds, watch and replay links) and a feed of real events (actions, custom tool calls, typed answers, hand-offs,
   human approvals), with how many sessions are running against the limit of three.
-- **Yes/no pages** (`/approve/<link>` for a change, `/reply/<link>` for telling a customer): phone-sized.
+- **Yes/no pages** (`/order/<link>` for typing an order in, `/approve/<link>` for a change, `/reply/<link>` for
+  telling a customer): phone-sized, each with a "Next one waiting" link.
 - **Mock TMS** (`/tms/...`), **mock customer page** (`/portal/...`), **mock orders mailbox** (`/mail/...`) and
   **mock phone system** (`/calls/...`): what the agents operate.
 

@@ -17,7 +17,7 @@ import traceback
 from datetime import datetime
 from typing import List
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 import board
 import config
@@ -85,8 +85,10 @@ class MailMessage(BaseModel):
 
 
 class MailAnswer(BaseModel):
-    unread_count: int
-    messages: List[MailMessage]
+    # Defaults on purpose: with no unread emails the platform has returned the answer without the empty list
+    # (seen live), which must count as "nothing new", not as a failed run.
+    unread_count: int = 0
+    messages: List[MailMessage] = []
 
 
 class CallItem(BaseModel):
@@ -103,8 +105,8 @@ class CallItem(BaseModel):
 
 
 class CallsAnswer(BaseModel):
-    new_count: int
-    calls: List[CallItem]
+    new_count: int = 0
+    calls: List[CallItem] = []
 
 
 class ConfirmAnswer(BaseModel):
@@ -119,9 +121,9 @@ class ReplyAnswer(BaseModel):
 
 class ReviewAnswer(BaseModel):
     found: bool
-    to: str = ""
-    subject: str = ""
-    body: str = ""
+    to: str = Field("", description="Only the address shown in the To line of the sent message.")
+    subject: str = Field("", description="Only the text of the Subject line of the sent message.")
+    body: str = Field("", description="Only the message text in the box. Never put the To or Subject here.")
 
 
 class AmendAnswer(BaseModel):
@@ -901,6 +903,10 @@ def monitor():
         say(None, f"Checker: both readings match. {found[0].upper() + found[1:]}.", "Checker")
     log(None, "handoff", f"Checker -> board: two readings compared, {len(agreed)} lines agreed, {len(unsure)} unsure; "
                          f"{new} new, {changed} changed")
+    asking = db.one("SELECT COUNT(*) AS n FROM orders WHERE state='suggested' AND source='portal'")["n"]
+    if new and asking:
+        say(None, f"Checker found {asking} new order{'s' if asking != 1 else ''} on the customer's website. "
+                  f"Shall I type {'them' if asking != 1 else 'it'} in? Logger is waiting for your yes.", "Checker")
     return True
 
 
@@ -1084,35 +1090,32 @@ def _email_order(mid, m, source="email"):
     else:
         say(None, f"Checker found an order {sender} {how} ({ref}). Logger needs your yes before typing it in."
             + (" I used what you taught me." if learned else ""), "Checker")
-        log(None, "gate", f"human approval asked: type {how} order {ref} into the transport system?")
-        board.propose("email_order", ref, mid, f"{sender} {how} an order ({ref}). Shall I type it in?",
-                      notes=f"{data['pallets']} pallets of {data['goods'].lower()}, {data['collection_site']} to "
-                            f"{data['delivery_site']}, pick-up {data['collection_date']} at {data['collection_time']}."
-                            f" Please compare with what the customer said before saying yes.", area="Approvals",
-                      importance=2, due=due_ts(data), link=link,
-                      why="An emailed or phoned order is typed in only after a person says yes.")
+        _ask_before_typing(ref, data, f"{sender} {how} an order ({ref}). Shall I type it in?", link, mid)
 
 
 def answer_email_order(portal_ref, yes, changes=None):
-    """The person's yes or no to an emailed order. Yes: it joins the normal flow (look first, type in, prove).
-    `changes` are details the person corrected before saying yes: they are used for this order and remembered
-    as lessons for the next email from the same customer."""
+    """The person's yes or no to typing an order in (from the website, an email or a phone call).
+    Yes: it joins the normal flow (look first, type in, prove). No: nothing is typed, and the order stays on the
+    board marked as refused. `changes` are details the person corrected before saying yes (emailed and phoned
+    orders only): they are used for this order and remembered as lessons for that customer."""
     with _guard:
         o = order(portal_ref)
         if not o or o["state"] != "suggested":
             return False
         data, fixed = dict(o["data"]), []
-        for key, value in (changes or {}).items():
-            value = " ".join(str(value).split())
-            if yes and key in ORDER_FIELDS and value and _squash(value) != _squash(data.get(key)):
-                fixed.append((key, data.get(key, ""), value))
-                data[key] = value
+        if o.get("source") in ("email", "phone"):
+            for key, value in (changes or {}).items():
+                value = " ".join(str(value).split())
+                if yes and key in ORDER_FIELDS and value and _squash(value) != _squash(data.get(key)):
+                    fixed.append((key, data.get(key, ""), value))
+                    data[key] = value
         if fixed and missing_fields(data):
             return False
-        _set_order(portal_ref, state="new" if yes else "dismissed", data_json=json.dumps(data),
+        _set_order(portal_ref, state="new" if yes else "declined", data_json=json.dumps(data),
                    fingerprint=fingerprint(data))
-    log(None, "gate", f"human said {'YES' if yes else 'NO'}: type emailed order {portal_ref} in"
-                      + (f", with {len(fixed)} correction{'s' if len(fixed) != 1 else ''}" if fixed else ""))
+    log(None, "gate", f"HUMAN APPROVAL {'GIVEN' if yes else 'REFUSED'}: type order {portal_ref} in"
+                      + (f", with {len(fixed)} correction{'s' if len(fixed) != 1 else ''}" if fixed else "")
+                      + ("" if yes else ". Nothing was typed in."))
     for key, old, new in fixed:
         add_lesson(o["meta"].get("sender", "this customer"), key, old, new, f"corrected on {portal_ref}")
     for c in db.q("SELECT id FROM cards WHERE connector=? AND source_mid=? AND source_sent LIKE 'email_order:%' "
@@ -1121,10 +1124,55 @@ def answer_email_order(portal_ref, yes, changes=None):
             board.accept(c["id"])
             board.set_status(c["id"], "done")
         else:
-            board.dismiss(c["id"], "not an order")
+            board.dismiss(c["id"], "not to be typed in")
     if yes:
+        say(None, f"You said yes. {portal_ref} goes to Reviewer and Logger.", "Logger")
         spawn(enter, portal_ref)
+    else:
+        say(None, f"You said no. Nothing was typed in for {portal_ref}.", "Logger")
     return True
+
+
+def answer_all_website_orders():
+    """One yes for every website order that is waiting to be typed in."""
+    done = 0
+    for o in db.q("SELECT portal_ref FROM orders WHERE state='suggested' AND source='portal' ORDER BY portal_ref"):
+        done += bool(answer_email_order(o["portal_ref"], True))
+    return done
+
+
+def ask_mode():
+    """'every': ask before typing any order in (the default). 'unusual': ask only when something looks unusual.
+    'never' exists for tests and rehearsal scripts only; the board does not offer it."""
+    return db.get_meta("ask_typing", "every")
+
+
+def unusual(data):
+    """Plain reasons an order deserves a second look before it is typed in."""
+    reasons = []
+    due = due_ts(data)
+    if due and 0 < due - time.time() < 6 * 3600:
+        reasons.append("the pick-up is less than six hours away")
+    if str(data.get("pallets", "")).isdigit() and int(data["pallets"]) > 26:
+        reasons.append("it is more than one full load of pallets")
+    return reasons
+
+
+def _ask_before_typing(ref, data, title, link, source_key):
+    """Put a 'Shall I type it in?' request in front of the person. Nothing is typed until they say yes."""
+    o = order(ref)
+    meta = o["meta"]
+    meta["ask_token"] = meta.get("ask_token") or secrets.token_urlsafe(9)
+    odd = unusual(data)
+    meta["unusual"] = odd
+    _set_order(ref, state="suggested", meta_json=json.dumps(meta))
+    log(None, "gate", f"HUMAN APPROVAL ASKED: type order {ref} into the transport system?")
+    board.propose("email_order", ref, source_key, title,
+                  notes=f"{data['pallets']} pallets of {data['goods'].lower()}, {data['collection_site']} to "
+                        f"{data['delivery_site']}, pick-up {data['collection_date']} at {data['collection_time']}."
+                        + (f" Look closely: {' and '.join(odd)}." if odd else ""), area="Approvals", importance=2,
+                  due=due_ts(data), link=f"/order/{meta['ask_token']}",
+                  why="An order is typed in only after a person says yes.")
 
 
 def _review_new(ref, data):
@@ -1146,6 +1194,10 @@ def _review_new(ref, data):
                       notes=f"{data['collection_site']} to {data['delivery_site']}, {data['pallets']} pallets.",
                       area="Planning", importance=2, due=due, link=link,
                       why="New order with a collection less than six hours away.")
+    # The first thing a person meets: a yes before anything is typed. (In 'unusual' mode, only for unusual orders.)
+    if ask_mode() == "every" or (ask_mode() == "unusual" and unusual(data)):
+        _ask_before_typing(ref, data, f"{config.SHIPPER_NAME} booked {ref} on their website. Shall I type it in?",
+                           link, fingerprint(data))
 
 
 # ---------- enter + prove, with a guard against duplicates ----------
@@ -1246,11 +1298,11 @@ def _propose_reply(portal_ref, preapproved=False):
                  "VALUES (?,?,?,?,?,?,?,?,?,?)", (token, portal_ref, kind, to_name, to_addr, subject, body, tms,
                                                  "approved" if preapproved else "proposed", time.time()))
     if preapproved:
-        log(None, "gate", f"reply about {portal_ref} covered by the yes already given for the change")
+        log(None, "gate", f"HUMAN APPROVAL GIVEN earlier: telling the customer about {portal_ref} is covered by the yes to the change")
         return _send_reply(rid)
     _set_order(portal_ref, confirm="waiting")
     say(None, f"Responder is ready to tell {to_name} that {portal_ref} is booked. I need your yes first.", "Responder")
-    log(None, "gate", f"human approval asked: tell {to_name} that {portal_ref} is booked as {tms}?")
+    log(None, "gate", f"HUMAN APPROVAL ASKED: tell {to_name} that {portal_ref} is booked as {tms}?")
     board.propose("reply_approval", portal_ref, str(rid), f"Say yes or no: tell {to_name} that {portal_ref} is booked",
                   notes="Nothing is sent to a customer until you say yes.", area="Approvals", importance=2,
                   due=due_ts(d), link=f"/reply/{token}", why="A customer hears from us only after a person's yes.")
@@ -1264,7 +1316,7 @@ def answer_reply(token, yes):
         return False
     r = db.one("SELECT * FROM replies WHERE token=?", (token,))
     board.complete(r["portal_ref"], "reply_approval", actor="user")
-    log(None, "gate", f"human said {'YES' if yes else 'NO'}: tell {r['to_name']} about {r['portal_ref']}")
+    log(None, "gate", f"HUMAN APPROVAL {'GIVEN' if yes else 'REFUSED'}: tell {r['to_name']} about {r['portal_ref']}" + ("" if yes else ". Nothing was sent."))
     if yes:
         spawn(send_reply, r["id"])
     else:
@@ -1334,9 +1386,9 @@ def _unpack_review(a):
     off. So if 'to' or 'subject' is empty, look for those labels inside the body before comparing."""
     to, subject, body = str(a.get("to") or ""), str(a.get("subject") or ""), str(a.get("body") or "")
     if not _squash(to) or not _squash(subject):
-        m_to = re.search(r"(?im)^\s*To:\s*(.+)$", body)
-        m_subject = re.search(r"(?im)^\s*Subject:\s*(.+)$", body)
-        m_body = re.search(r"(?is)\b(?:Body|Message):\s*(.+)$", body)
+        m_to = re.search(r"(?im)^\s*To\s*[:=]\s*(.+)$", body)
+        m_subject = re.search(r"(?im)^\s*Subject\s*[:=]\s*(.+)$", body)
+        m_body = re.search(r"(?ims)^\s*(?:Body|Message)\s*[:=]\s*(.+)$", body)
         if m_to and m_subject and m_body:
             to, subject, body = m_to.group(1), m_subject.group(1), m_body.group(1)
     return to, subject, body
@@ -1400,7 +1452,8 @@ def tell(portal_ref):
 def enter(portal_ref):
     with _guard:
         o = order(portal_ref)
-        if not o or o["state"] not in ("new", "enter_failed", "proof_failed", "handed_over") or busy(portal_ref):
+        if not o or o["state"] not in ("new", "enter_failed", "proof_failed", "handed_over", "declined") \
+                or busy(portal_ref):
             return None
         _set_order(portal_ref, state="checking")
         first_job, _ = _new_job("hold", portal_ref), None   # reserves the order so it cannot be started twice
@@ -1517,7 +1570,7 @@ def make_approval_tool(job_id, portal_ref, tms_ref, changes, data):
                                                                  time.time()))
             db.run("UPDATE jobs SET status='awaiting_approval' WHERE id=?", (job_id,))
             say(job_id, f"Logger needs your yes before changing {portal_ref}. It is waiting.")
-            log(job_id, "gate", f"human approval asked: change {portal_ref} ({tms_ref})?")
+            log(job_id, "gate", f"HUMAN APPROVAL ASKED: change {portal_ref} ({tms_ref})?")
             what = "; ".join(f"{PLAIN.get(c['field'], c['field']).lower()} {c['old'] or 'blank'} to {c['new']}"
                              for c in changes)
             board.propose("approval", portal_ref, str(appr_id), f"Say yes or no: change {portal_ref}, {what}",
@@ -1529,11 +1582,11 @@ def make_approval_tool(job_id, portal_ref, tms_ref, changes, data):
             a = db.one("SELECT status, code FROM approvals WHERE id=?", (appr_id,))
             if a["status"] == "approved":
                 db.run("UPDATE jobs SET status='running' WHERE id=?", (job_id,))
-                log(job_id, "gate", "human said YES: tool result returned to the session with a one-time code")
+                log(job_id, "gate", "HUMAN APPROVAL GIVEN: tool result returned to the session with a one-time code")
                 return f"APPROVED. Supervisor code: {a['code']}"
             if a["status"] == "denied":
                 db.run("UPDATE jobs SET status='running' WHERE id=?", (job_id,))
-                log(job_id, "gate", "human said NO: tool result returned to the session, it must stop")
+                log(job_id, "gate", "HUMAN APPROVAL REFUSED: tool result returned to the session, it must stop. Nothing was changed.")
                 return "DENIED. The planner refused this change. Do not amend the order. Stop now."
             time.sleep(1)
         # Only a request that is still waiting can time out: a yes or no given at the last moment stands.
@@ -1602,7 +1655,7 @@ def amend(portal_ref):
         board.withdraw(portal_ref, "approval")
         if decision == "denied":
             _set_order(portal_ref, state="change_denied")
-            say(None, f"You said no. Logger left {portal_ref} as it was.", "Logger")
+            say(None, f"You said no. Nothing was changed for {portal_ref}.", "Logger")
             board.propose("change_refused", portal_ref, fingerprint(new),
                           f"Tell {config.SHIPPER_NAME} the change to {portal_ref} was refused",
                           area="Customer queries", importance=2, due=due_ts(o["data"]), link="/portal/orders",

@@ -33,7 +33,7 @@ INCLUDE = [
     "scripts/live_check.py", "scripts/demo_run.py", "scripts/make_call_audio.py", "scripts/make_public_copy.py",
     "tests/test_local.py",
     "templates/desk.html", "templates/fragment.html", "templates/approve.html", "templates/reply.html",
-    "templates/login.html",
+    "templates/ask.html", "templates/login.html",
     "static/desk.css", "static/tokens.css", "static/favicon.svg", "static/favicon.ico", "static/logo.svg",
     "static/logo-reversed.svg", "static/logo-mark.svg",
 ]
@@ -64,6 +64,11 @@ def main():
     missing = [f for f in INCLUDE if not (SRC / f).exists()]
     if missing:
         sys.exit(f"Listed but not found: {missing}")
+    unlisted = [str(p.relative_to(SRC)) for folder in ("templates", "static") for p in (SRC / folder).rglob("*")
+                if p.is_file() and str(p.relative_to(SRC)) not in INCLUDE]
+    code = [p.name for p in SRC.glob("*.py") if p.name not in INCLUDE]
+    if unlisted or code:
+        sys.exit(f"In the working folder but not on the publish list (add or leave out on purpose): {unlisted + code}")
     env = {**os.environ, "GIT_AUTHOR_NAME": AUTHOR_NAME, "GIT_AUTHOR_EMAIL": email,
            "GIT_COMMITTER_NAME": AUTHOR_NAME, "GIT_COMMITTER_EMAIL": email}
 

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Say yes or no - {{ cfg.PRODUCT_NAME }}</title><link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}"><link rel="stylesheet" href="{{ url_for('static', filename='tokens.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='desk.css') }}"></head>
+<body><div class="phone">
+<img src="{{ url_for('static', filename='logo.svg') }}" alt="{{ cfg.PRODUCT_NAME }}" height="38" style="display:block;margin-bottom:6px">
+<div class="sub">{{ cfg.HAULIER_NAME }}</div>
+<h1>Shall I type this order in?</h1>
+<div class="sub">Order <b>{{ o.portal_ref }}</b>, {{ {'email': 'from an email sent by ' ~ o.meta.sender, 'phone': 'from a phone call by ' ~ o.meta.sender}.get(o.source, "from " ~ cfg.SHIPPER_NAME ~ "'s order website") }}.</div>
+<div class="box">
+<div class="row"><span>Pick up from</span><span>{{ o.data.collection_site }}</span></div>
+<div class="row"><span>Pick-up</span><span>{{ o.data.collection_date }} at {{ o.data.collection_time }}</span></div>
+<div class="row"><span>Deliver to</span><span>{{ o.data.delivery_site }}</span></div>
+<div class="row"><span>Pallets</span><span>{{ o.data.pallets }}</span></div>
+<div class="row"><span>Goods</span><span>{{ o.data.goods }}</span></div>
+</div>
+{% for u in o.meta.unusual or [] %}<div class="box sub" style="border-color:var(--accent)">&#9873; Look closely: {{ u }}.</div>{% endfor %}
+{% if o.state == 'suggested' %}
+<form method="post"><button class="big yes" name="decision" value="yes">&#10003; Yes, type it in</button>
+<button class="big no" name="decision" value="no">&#10007; No, do not type it in</button></form>
+<div class="sub">Nothing has been typed yet. If you say yes, the Logger agent types this order into your transport system and the Reviewer agent checks it. If you say no, nothing is typed.</div>
+{% elif o.state == 'declined' %}<div class="done bad">&#10007; You said no. Nothing was typed in.</div>
+{% else %}<div class="done good">&#10003; You said yes. The agents are working on it.</div>{% endif %}
+{% if next_url and o.state != 'suggested' %}<p style="margin-top:14px"><a class="btn primary" href="{{ next_url }}">Next one waiting for you &rarr;</a></p>{% endif %}
+<p class="sub" style="margin-top:18px">The work on screen is done by H Company agents. Demo with invented data.</p>
+</div></body></html>

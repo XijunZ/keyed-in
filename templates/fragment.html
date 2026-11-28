@@ -1,5 +1,15 @@
 {% set working = active|length > 0 %}
-{% set needs = pending_approvals|length + pending_replies|length + orders|selectattr('state', 'equalto', 'suggested')|list|length %}
+{% set needs = pending_approvals|length + pending_replies|length + asking|length %}
+<span id="needcount" data-n="{{ needs }}" hidden></span>
+{% if needs %}<div class="waitbar">
+  <span class="waitflag">&#9873;</span>
+  <span class="waittext"><b>Waiting for your yes: {{ needs }} thing{{ 's' if needs != 1 }}.</b>
+    Nothing more is typed, changed or sent until you answer.</span>
+  <a class="btn" href="#orders">Show me</a>
+  {% if web_asking > 1 %}<button class="btn primary" data-post="/act/yesall" data-confirm="Type all {{ web_asking }} website orders into the transport system?">Yes, type in all {{ web_asking }}</button>{% endif %}
+  {% if pending_replies|length > 1 %}<button class="btn primary" data-post="/act/tellall" data-confirm="Tell all {{ pending_replies|length }} customers that their orders are booked?">Yes, tell all {{ pending_replies|length }} customers</button>{% endif %}
+  {% if first_waiting %}<a class="btn" href="{{ first_waiting }}" target="_blank">Answer on a phone-sized page</a>{% endif %}
+</div>{% endif %}
 <div class="cols">
 <div class="plain">
 
@@ -21,28 +31,29 @@
   </div>
 </div>
 
-{% if needs %}<div class="needyou">&#9873; <b>{{ needs }} thing{{ 's' if needs != 1 }} need{{ '' if needs != 1 else 's' }} your yes or no.</b> {{ 'They are' if needs != 1 else 'It is' }} at the top of the list below.
-  {% if pending_approvals %}<a class="btn primary" href="/approve/{{ pending_approvals[0].token }}" target="_blank">Open on a phone-sized page</a>
-  {% elif pending_replies %}<a class="btn primary" href="/reply/{{ pending_replies[0].token }}" target="_blank">Open on a phone-sized page</a>{% endif %}
-  {% if pending_replies|length > 1 %}<button class="btn" style="float:right;margin:-3px 8px 0 0" data-post="/act/tellall" data-confirm="Tell all {{ pending_replies|length }} customers that their orders are booked?">Yes, tell all {{ pending_replies|length }} customers</button>{% endif %}</div>{% endif %}
-
 <div class="lanes">
-{% for l in lanes %}<div class="lane {{ 'on' if l.running }}">
-  <div class="lanehead"><span class="lanename">{{ l.name }}</span>{% if l.running %}<span class="badge busy">working{{ ' ×' ~ l.running if l.running > 1 }}</span>{% else %}<span class="badge muted">waiting</span>{% endif %}</div>
+{% for l in lanes %}<div class="lane {{ 'on' if l.running }} {{ 'you' if l.waits and not l.running }}">
+  <div class="lanehead"><span class="lanename">{{ l.name }}</span>{% if l.running %}<span class="badge busy">working{{ ' ×' ~ l.running if l.running > 1 }}</span>{% elif l.waits %}<span class="badge warn">waiting for you</span>{% else %}<span class="badge muted">ready</span>{% endif %}</div>
   <div class="lanedoes">{{ l.does }}</div>
   <div class="laneline">{{ l.line or 'Nothing yet.' }}</div>
   <div class="lanecount">{{ l.done }} run{{ 's' if l.done != 1 }} finished</div>
 </div>{% if not loop.last %}<div class="lanearrow">&rarr;</div>{% endif %}{% endfor %}
 </div>
 
-<div class="panel"><h2>Your customers' orders</h2>
+<div class="askmode">Ask me before typing orders in:
+  <button class="{{ 'on' if ask_mode == 'every' }}" data-post="/act/askmode" data-field="mode" data-value="every">every time</button>
+  <button class="{{ 'on' if ask_mode == 'unusual' }}" data-post="/act/askmode" data-field="mode" data-value="unusual">only when something looks unusual</button>
+  <span class="sub">Changes to booked orders and anything told to a customer always wait for your yes.</span></div>
+
+<div class="panel" id="orders"><h2>Your customers' orders</h2>
 {% if orders %}<table class="orders"><tr><th>Order</th><th>What it is</th><th>Where it stands</th><th></th></tr>
 {% for o in orders %}<tr>
   <td class="ref">{{ o.portal_ref }}{% if o.tms_ref %}<div class="sub">job number {{ o.tms_ref }}</div>{% endif %}
     <div class="sub src">{{ {'email': 'by email', 'phone': 'by phone'}.get(o.source, "customer's website") }}</div></td>
   <td>{{ o.data.collection_site }} &rarr; {{ o.data.delivery_site }}
     <div class="sub">{{ o.data.collection_date }} at {{ o.data.collection_time or 'time not given' }} &middot; {{ (o.data.pallets ~ ' pallets') if o.data.pallets else 'number of pallets missing' }} &middot; {{ o.data.goods }}</div>
-    {% if o.state == 'suggested' %}<details class="fix"><summary>Something is not right? Correct it before saying yes</summary>
+    {% for u in (o.meta.unusual or []) if o.state == 'suggested' %}<div class="change">&#9873; Look closely: {{ u }}.</div>{% endfor %}
+    {% if o.state == 'suggested' and o.source in ('email', 'phone') %}<details class="fix"><summary>Something is not right? Correct it before saying yes</summary>
         <div class="fixform">{% for key, label in fields %}<label>{{ label }}<input type="text" name="{{ key }}" value="{{ o.data[key] }}"></label>{% endfor %}
         <div class="fixgo"><button class="primary" data-post="/act/yes/{{ o.portal_ref }}" data-form="1">Yes, type it in with my corrections</button>
         <span class="sub">I will remember what you correct and use it next time for this customer.</span></div></div></details>{% endif %}
@@ -62,7 +73,8 @@
   <td class="acts">
     {% if o.state == 'suggested' %}<button class="primary" data-post="/act/yes/{{ o.portal_ref }}">Yes, type it in</button>
       <button data-post="/act/no/{{ o.portal_ref }}">No</button>
-      <div class="sub">from {{ o.meta.sender }} &middot; {% if o.source == 'phone' %}<a href="/calls/call/{{ o.meta.message_id }}" target="_blank">read what was said</a>{% else %}<a href="/mail/message/{{ o.meta.message_id }}" target="_blank">read the email</a>{% endif %}</div>{% endif %}
+      {% if o.source in ('email', 'phone') %}<div class="sub">from {{ o.meta.sender }} &middot; {% if o.source == 'phone' %}<a href="/calls/call/{{ o.meta.message_id }}" target="_blank">read what was said</a>{% else %}<a href="/mail/message/{{ o.meta.message_id }}" target="_blank">read the email</a>{% endif %}</div>
+      {% else %}<div class="sub"><a href="/portal/orders" target="_blank">see it on their website</a></div>{% endif %}{% endif %}
     {% if o.approve_token %}<a class="btn primary" href="/approve/{{ o.approve_token }}" target="_blank">Say yes or no</a>{% endif %}
     {% if o.confirm == 'waiting' and o.reply and not o.busy %}<button class="primary" data-post="/act/tellyes/{{ o.portal_ref }}">Yes, tell them</button>
       <button data-post="/act/tellno/{{ o.portal_ref }}">No</button>{% endif %}
@@ -70,6 +82,7 @@
     {% elif o.replay %}<a class="btn" href="{{ o.replay }}" target="_blank">&#9654; Replay</a>{% endif %}
     {% if not o.busy %}
       {% if o.state in ('new','enter_failed','handed_over') %}<button data-post="/act/enter/{{ o.portal_ref }}">Do this one</button>{% endif %}
+      {% if o.state == 'declined' %}<button data-post="/act/enter/{{ o.portal_ref }}">Type it in after all</button>{% endif %}
       {% if o.state in ('change_detected','change_denied','amend_failed') %}<button data-post="/act/amend/{{ o.portal_ref }}">Make the change</button>{% endif %}
       {% if o.state == 'proved' and o.confirm in ('', 'failed', 'refused', None) %}<button data-post="/act/tell/{{ o.portal_ref }}">Tell the customer</button>{% endif %}
       {% if o.state in ('proved','proof_failed') %}<button class="link" data-post="/act/prove/{{ o.portal_ref }}">Check again</button>{% endif %}

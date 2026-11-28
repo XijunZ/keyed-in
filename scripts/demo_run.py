@@ -54,6 +54,12 @@ press("/demo/reset")
 note("Start again pressed")
 press("/act/process")
 note("Big button pressed: Checker looks (two page readers and a mailbox reader)")
+wait("FIRST THING THE PERSON MEETS: three website orders found, each waiting for a yes before anything is typed",
+     lambda: all(state(r)["state"] == "suggested" for r in ("NV-70418", "NV-70419", "NV-70420")) and idle())
+typed = db.q("SELECT ref FROM tms_orders WHERE customer_ref IN ('NV-70418','NV-70419','NV-70420')")
+note(f"orders typed in before any yes: {len(typed)} (must be 0)")
+press("/act/yesall")
+note("'Yes, type in all 3' pressed")
 wait("three website orders typed in and passed by Reviewer; each waits for a yes to tell the customer",
      lambda: all(state(r)["confirm"] == "waiting" for r in ("NV-70418", "NV-70419", "NV-70420")) and idle())
 note(f"emailed order HT-4471 is waiting for a yes: {state('HT-4471')['state']}; "
@@ -82,6 +88,13 @@ o = state("HT-4482")
 if o["state"]:
     note(f"HT-4482 pick-up place: {json.loads(o['data_json'])['collection_site']}; learned: "
          f"{json.loads(o['meta_json']).get('learned')}")
+
+press("/demo/call")
+note("A customer phones in an order: the recorded call is turned into text, Checker reads the phone page")
+wait("the phoned order has arrived and waits for a yes", lambda: state("HT-4491")["state"] == "suggested" and idle())
+o = state("HT-4491")
+if o["state"]:
+    note(f"HT-4491 from the call: {o['data_json']}; made by: {db.one('SELECT source FROM calls')['source']}")
 
 press("/demo/change")
 press("/act/process")

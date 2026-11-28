@@ -127,3 +127,14 @@ details.fix summary{font-size:13px}
 .nextcards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}@media(max-width:1000px){.nextcards{grid-template-columns:1fr 1fr}}
 .nextcard{border:1px dashed #b9c3ce;border-radius:8px;padding:10px 12px;background:#f7f9fb;color:var(--muted)}
 .nextcard b{display:block;color:var(--ink);margin-bottom:4px}.nextcard span{font-size:13px}
+/* waiting for the person: impossible to miss */
+.waitbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--accent);color:var(--brand);
+border-radius:12px;padding:12px 16px;margin-bottom:14px;font-size:17px;box-shadow:0 3px 10px rgba(11,37,69,.25);animation:pulse 1.6s ease-in-out 3}
+.waitbar .waitflag{font-size:24px}.waitbar .waittext{flex:1;min-width:260px}.waitbar .btn{background:#fff;border-color:var(--brand);font-weight:700}
+.waitbar .btn.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(230,159,0,.35)}}
+.lane.you{border:2px solid var(--accent);box-shadow:0 0 0 3px var(--warnbg)}
+.askmode{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:16px;font-size:14px}
+.askmode button{margin:0 2px}.askmode button.on{background:var(--brand);color:#fff;border-color:var(--brand);font-weight:700}
+.askmode .sub{margin-left:8px}
+.orders .badge{white-space:normal;display:inline-block;line-height:1.25}

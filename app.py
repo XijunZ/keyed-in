@@ -18,12 +18,13 @@ import mock_tms
 PERSON = ("I could not do this one. A person needs to look", "bad")
 STATE_LABELS = {
     "new": ("New. Not typed in yet", "warn"), "needs_info": ("Waiting for the customer: something is missing", "muted"),
-    "suggested": ("Found in an email. Shall I type it in?", "warn"),
+    "suggested": ("From an email. Shall I type it in?", "warn"),
+    "declined": ("You said no. Nothing was typed in", "muted"),
     "checking": ("Working on it: looking first", "busy"),
     "entering": ("Working on it: typing it in", "busy"), "proving": ("Working on it: checking it saved", "busy"),
     "proved": ("Done and checked", "good"), "proof_failed": PERSON, "enter_failed": PERSON, "handed_over": PERSON,
     "amend_failed": PERSON, "change_detected": ("The customer changed this order", "warn"),
-    "amending": ("Working on the change", "busy"), "change_denied": ("You said no to the change", "muted"),
+    "amending": ("Working on the change", "busy"), "change_denied": ("You said no. Nothing was changed", "muted"),
 }
 TECH_LABELS = {"monitor": "read customer portal", "mail": "read orders mailbox", "calls": "read phone-call record", "check": "look first (read-only)",
                "enter": "type order into TMS", "prove": "read back and compare", "amend": "change order (approval tool)",
@@ -68,7 +69,8 @@ def create_app():
         if public and not request.path.startswith(config.PUBLIC_PATHS):
             abort(404)
         # The mock sites have their own sign-ins and approval links carry their own secret: no desk passcode there.
-        open_paths = ("/tms", "/portal", "/mail", "/calls", "/approve/", "/reply/", "/static/", "/healthz", "/desk-login",
+        open_paths = ("/tms", "/portal", "/mail", "/calls", "/approve/", "/reply/", "/order/", "/static/", "/healthz",
+                      "/desk-login",
                       "/favicon.ico")
         if not public or not config.DESK_PASSCODE or request.path.startswith(open_paths) or session.get("desk_ok"):
             return None
@@ -101,7 +103,9 @@ def create_app():
             o["changes"] = engine.diff(o["data"], o["pending"]) if o["pending"] else []
             o["label"], o["tone"] = STATE_LABELS.get(o["state"], (o["state"], "muted"))
             if o["state"] == "suggested" and o.get("source") == "phone":
-                o["label"] = "Taken from a phone call. Shall I type it in?"
+                o["label"] = "From a phone call. Shall I type it in?"
+            if o["state"] == "suggested" and o.get("source") == "portal":
+                o["label"] = "New. Shall I type it in?"
             o["busy"] = engine.busy(o["portal_ref"])
             last = db.one("SELECT replay_url FROM jobs WHERE portal_ref=? AND replay_url!='' ORDER BY id DESC",
                           (o["portal_ref"],))
@@ -123,7 +127,7 @@ def create_app():
         # What needs the person comes first, then what is being worked on, then the rest.
         def rank(o):
             if o["state"] == "suggested" or o.get("approve_token") or o.get("confirm") == "waiting":
-                return 0
+                return 0 if o["state"] == "suggested" or o.get("approve_token") else 0.5
             if o["busy"]:
                 return 1
             if o["tone"] == "bad":
@@ -136,7 +140,9 @@ def create_app():
         lanes = []
         for role in ROLES:
             last = db.one("SELECT text, at FROM narration WHERE role=? ORDER BY id DESC LIMIT 1", (role,))
-            lanes.append({"name": role, "does": engine.ROLE_DOES[role],
+            waits = {"Logger": len([o for o in orders if o["state"] == "suggested" or o.get("approve_token")]),
+                     "Responder": len([o for o in orders if o.get("confirm") == "waiting"])}.get(role, 0)
+            lanes.append({"name": role, "does": engine.ROLE_DOES[role], "waits": waits,
                           "running": len([j for j in active if j.get("role") == role]),
                           "line": last["text"] if last and now - last["at"] < 1200 else "",
                           "done": db.one("SELECT COUNT(*) AS n FROM jobs WHERE role=? AND status='done' AND mode=?",
@@ -149,6 +155,12 @@ def create_app():
         feed = db.q("SELECT l.at, l.kind, l.text, j.role, j.portal_ref, j.session_id, j.kind AS jkind FROM agent_log l "
                     "LEFT JOIN jobs j ON j.id=l.job_id ORDER BY l.id DESC LIMIT 70")
         pending_replies = db.q("SELECT * FROM replies WHERE status='proposed' ORDER BY id")
+        asking = [o for o in orders if o["state"] == "suggested"]
+        # one link that opens the first waiting request on a phone-sized page
+        first = (f"/order/{asking[0]['meta'].get('ask_token')}" if asking and asking[0]["meta"].get("ask_token") else "")
+        approvals = db.q("SELECT token FROM approvals WHERE status='pending' ORDER BY id")
+        first = (f"/approve/{approvals[0]['token']}" if approvals else first) or \
+            (f"/reply/{pending_replies[0]['token']}" if pending_replies else "")
         says = db.q("SELECT n.*, j.portal_ref FROM narration n LEFT JOIN jobs j ON j.id=n.job_id "
                     "WHERE n.at>? ORDER BY n.id DESC LIMIT 6", (time.time() - 900,))
         watch = next((j["view_url"] for j in reversed(active) if j.get("view_url")), "")
@@ -159,6 +171,8 @@ def create_app():
                     history=board.history(8), active=active, says=says, watch=watch, mode=engine.mode(),
                     watching=engine.watch_state(), lanes=lanes, sessions=sessions, feed=feed,
                     pending_replies=pending_replies, in_use=len(active), limit=config.MAX_PARALLEL_RUNS,
+                    asking=asking, first_waiting=first, ask_mode=engine.ask_mode(),
+                    web_asking=len([o for o in asking if o.get("source") == "portal"]),
                     lessons=engine.lessons(), fields=[(k, engine.PLAIN.get(engine.LABELS[k], engine.LABELS[k]))
                                                       for k in engine.ORDER_FIELDS],
                     live_ready=engine.live_ready(), cfg=config, now=time.time(),
@@ -183,6 +197,10 @@ def create_app():
             changes = {k: request.form.get(k, "") for k in engine.ORDER_FIELDS if request.form.get(k)}
             if not engine.answer_email_order(ref, what == "yes", changes):
                 return "I could not use that. Check that no detail is left empty.", 409
+        elif what == "yesall":
+            engine.answer_all_website_orders()
+        elif what == "askmode":
+            db.set_meta("ask_typing", "unusual" if request.form.get("mode") == "unusual" else "every")
         elif what == "forget" and ref:
             engine.forget_lesson(int(ref))
         elif what == "tellall":
@@ -317,6 +335,31 @@ def create_app():
         body, kind = shots[url]
         return app.response_class(body, mimetype=kind, headers={"Cache-Control": "private, max-age=3600"})
 
+    def next_waiting(skip=""):
+        """The next request waiting for the person, as a phone-page address (or '')."""
+        for a in db.q("SELECT token FROM approvals WHERE status='pending' ORDER BY id"):
+            return f"/approve/{a['token']}"
+        for o in db.q("SELECT portal_ref, meta_json FROM orders WHERE state='suggested' ORDER BY portal_ref"):
+            token = json.loads(o["meta_json"] or "{}").get("ask_token")
+            if token and token != skip:
+                return f"/order/{token}"
+        for r in db.q("SELECT token FROM replies WHERE status='proposed' ORDER BY id"):
+            if r["token"] != skip:
+                return f"/reply/{r['token']}"
+        return ""
+
+    @app.route("/order/<token>", methods=["GET", "POST"])
+    def ask_order(token):
+        o = next((x for x in db.q("SELECT * FROM orders") if json.loads(x["meta_json"] or "{}").get("ask_token") == token),
+                 None)
+        if not o:
+            abort(404)
+        if request.method == "POST":
+            engine.answer_email_order(o["portal_ref"], request.form.get("decision") == "yes")
+            return redirect(url_for("ask_order", token=token))
+        o = engine.order(o["portal_ref"])
+        return render_template("ask.html", o=o, cfg=config, token=token, next_url=next_waiting(skip=token))
+
     @app.route("/reply/<token>", methods=["GET", "POST"])
     def reply(token):
         r = db.one("SELECT * FROM replies WHERE token=?", (token,))
@@ -325,7 +368,8 @@ def create_app():
         if request.method == "POST":
             engine.answer_reply(token, request.form.get("decision") == "yes")
             return redirect(url_for("reply", token=token))
-        return render_template("reply.html", r=r, o=engine.order(r["portal_ref"]), cfg=config)
+        return render_template("reply.html", r=r, o=engine.order(r["portal_ref"]), cfg=config,
+                               next_url=next_waiting(skip=token))
 
     return app
 

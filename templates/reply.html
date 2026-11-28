@@ -23,5 +23,6 @@
 {% elif r.status in ('sent', 'reviewed') %}<div class="done good">&#10003; Done. {{ r.to_name }} has been told.</div>
 {% elif r.status == 'refused' %}<div class="done bad">&#10007; You said no. Nothing was sent.</div>
 {% else %}<div class="done muted">This request is closed. Nothing more to do here.</div>{% endif %}
+{% if next_url and r.status != 'proposed' %}<p style="margin-top:14px"><a class="btn primary" href="{{ next_url }}">Next one waiting for you &rarr;</a></p>{% endif %}
 <p class="sub" style="margin-top:18px">The work on screen is done by an H Company agent. Demo with invented data.</p>
 </div></body></html>

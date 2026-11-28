@@ -71,8 +71,8 @@ The agent's browser runs in H's cloud and cannot open `localhost`, so the two mo
 3. Open a temporary tunnel to it, for example `cloudflared tunnel --url http://localhost:5057`, and put the
    address it prints into `.env` as `PUBLIC_BASE_URL`. Restart the app.
 4. Open http://localhost:5057 on this computer. Open "Practice or live, and other details" and press **Switch to live**.
-5. Press **Look for new orders and do them**. Watch the lanes and the right-hand log; answer the yes/no requests
-   that appear at the top of the order list. Every run has a "watch" link while it is going and a "replay" after.
+5. Press **Look for new orders and do them**. In about a minute an amber bar asks for your yes before anything is
+   typed in. Watch the lanes and the right-hand log, and answer the yes/no requests as they appear. Every run has a "watch" link while it is going and a "replay" after.
 
 What the public address serves: only the four mock sites (`/tms`, `/portal`, `/mail`, `/calls`), the phone yes/no links
 (`/approve/<link>`, `/reply/<link>`) and the style sheet. The desk and its buttons answer on this computer only.
@@ -93,11 +93,13 @@ Stop any stray agent sessions: `.venv/bin/python scripts/live_check.py cancel`.
 | `board.py` | Task board: cards, history, suggestions from the agent, auto-rank and re-rank |
 | `mock_tms.py`, `mock_portal.py`, `mock_mail.py`, `mock_calls.py` | The four fictional websites the agents operate: transport system, customer order page, shared orders mailbox, phone system |
 | `db.py`, `config.py` | One small SQLite file for all state; names and settings |
-| `tests/test_local.py` | 128 local checks, no agent needed |
+| `tests/test_local.py` | 142 local checks, no agent needed |
 
 ## Safety by design
-- **A person's yes before anything is carried out**: before a booked order is changed, before an emailed order is
-  typed in, before a customer is told anything. Each gate is enforced by the program or the mock tool, not by
+- **A person's yes before anything is carried out**: before any order is typed in, before a booked order is
+  changed, before a customer is told anything. The first request appears about a minute after the big button, as an
+  amber "Waiting for your yes" bar across the top of the board. A setting lets a planner relax the first gate to
+  "only when something looks unusual". Each gate is enforced by the program or the mock tool, not by
   asking the agent nicely: runs are not started before the yes; the transport system needs a one-time code tied
   to the approved change; the outbox sends only the approved message, word for word.
 - **One misread can never cause action.** The customer page is read twice, by two agent runs at once, and the board

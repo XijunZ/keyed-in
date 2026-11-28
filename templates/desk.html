@@ -25,7 +25,10 @@ The work on screen is done by H Company agents (H Agents API), each in a real we
 </main>
 <script>
 const live = document.getElementById('live');
-async function refresh(){ try{ const r = await fetch('/fragment'); if(r.ok && !document.querySelector('#live details[open]')) live.innerHTML = await r.text(); }catch(e){} }
+const baseTitle = document.title;
+function count(){ const n = +(document.getElementById('needcount') || {dataset:{n:0}}).dataset.n; document.title = (n ? '(' + n + ') Waiting for your yes \u00b7 ' : '') + baseTitle; }
+async function refresh(){ try{ const r = await fetch('/fragment'); if(r.ok && !document.querySelector('#live details[open]')) { live.innerHTML = await r.text(); count(); } }catch(e){} }
+count();
 async function post(url, body){ const r = await fetch(url, {method:'POST', body: body || null}); if(!r.ok){ alert(await r.text()); } refresh(); }
 document.addEventListener('click', e => { const b = e.target.closest('[data-post]'); if(!b) return;
   if(b.dataset.confirm && !confirm(b.dataset.confirm)) return; b.disabled = true;
