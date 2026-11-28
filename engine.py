@@ -89,6 +89,24 @@ class MailAnswer(BaseModel):
     messages: List[MailMessage]
 
 
+class CallItem(BaseModel):
+    call_id: str
+    caller: str
+    is_order: bool
+    customer_reference: str = ""
+    collection_site: str = ""
+    delivery_site: str = ""
+    collection_date: str = ""
+    collection_time: str = ""
+    pallets: str = ""
+    goods: str = ""
+
+
+class CallsAnswer(BaseModel):
+    new_count: int
+    calls: List[CallItem]
+
+
 class ConfirmAnswer(BaseModel):
     confirmed: bool
     message: str = ""
@@ -116,7 +134,7 @@ class AmendAnswer(BaseModel):
 # ---------- the four agents ----------
 # Each kind of run belongs to one named agent. Every run is its own H Agents API session with that agent's own
 # standing instructions in front of the task. The board (this program) passes work from one to the next.
-ROLE = {"monitor": "Checker", "mail": "Checker", "check": "Reviewer", "prove": "Reviewer", "review": "Reviewer",
+ROLE = {"monitor": "Checker", "mail": "Checker", "calls": "Checker", "check": "Reviewer", "prove": "Reviewer", "review": "Reviewer",
         "enter": "Logger", "amend": "Logger", "confirm": "Responder", "reply": "Responder"}
 TEAM = "one of four agents on a haulier's dispatch board (Checker, Logger, Reviewer, Responder)"
 ROLE_INTRO = {
@@ -134,6 +152,10 @@ ROLE_DOES = {"Checker": "looks for new and changed work", "Logger": "types it in
 
 
 # ---------- small helpers ----------
+
+def _squash(text):
+    return " ".join(str(text or "").split()).casefold()
+
 
 def norm(value):
     value = " ".join(str(value or "").split()).casefold()
@@ -249,7 +271,10 @@ class LiveRunner:
                 shared = client.sessions.share_session(session_id).share_url
             except Exception:
                 shared = ""
-            replay = view_url or (config.H_API_BASE + shared if shared.startswith("/") else shared)
+            public = config.H_API_BASE + shared if shared.startswith("/") else shared
+            if job_id and public:   # the session's public record: readable by anyone, no H sign-in needed
+                db.run("UPDATE jobs SET share_url=? WHERE id=?", (public, job_id))
+            replay = view_url or public
             _save_trace(session_id, res, events)
         if res is None:
             return RunResult(False, error=error, session_id=session_id, replay_url=replay or view_url,
@@ -272,7 +297,7 @@ def _reqs(ev):
     return []
 
 
-SECRETS = [u["password"] for group in (config.TMS_USERS, config.PORTAL_USERS, config.MAIL_USERS)
+SECRETS = [u["password"] for group in (config.TMS_USERS, config.PORTAL_USERS, config.MAIL_USERS, config.CALLS_USERS)
            for u in group.values()]
 
 
@@ -356,6 +381,9 @@ def log_event(job_id, ev):
         log(job_id, "session", f"session ended: {data.get('reason', 'finished')}")
     elif typ == "AgentErrorEvent":
         log(job_id, "error", str(data.get("error"))[:240])
+    elif typ == "AgentEvent" and isinstance(inner.get("image"), dict) and inner["image"].get("source") and job_id:
+        # what the agent's browser looks like right now: the board shows it as a small live picture
+        db.run("UPDATE jobs SET shot_url=? WHERE id=?", (inner["image"]["source"], job_id))
     elif typ == "AgentEvent" and inner.get("tool_reqs"):
         for r in inner["tool_reqs"]:
             args = {k: v for k, v in (r.get("args") or {}).items() if k not in ("x", "y", "overwrite")}
@@ -472,6 +500,18 @@ class StubRunner:
                         **json.loads(m["truth"] or "{}")})
         return {"unread_count": len(unread), "messages": out}
 
+    def _calls(self, task, tools):
+        c = self.app.test_client()
+        u = next(iter(config.CALLS_USERS))
+        c.post("/calls/login", data={"username": u, "password": config.CALLS_USERS[u]["password"]})
+        c.get("/calls/log")
+        fresh = db.q("SELECT * FROM calls WHERE heard=0 ORDER BY received")
+        out = []
+        for call in fresh:
+            c.get(f"/calls/call/{call['id']}")        # opening it marks it heard, as for a person
+            out.append({"call_id": call["id"], "caller": call["caller_name"], **json.loads(call["truth"] or "{}")})
+        return {"new_count": len(fresh), "calls": out}
+
     def _mailbox(self, user):
         c = self.app.test_client()
         c.post("/mail/login", data={"username": user, "password": config.MAIL_USERS[user]["password"]})
@@ -562,7 +602,28 @@ def p_mail():
             f"own order or PO number, exactly as written), collection_site as 'Company, Town', delivery_site as "
             f"'Company, Town', collection_date as DD/MM/YYYY, collection_time as HH:MM in 24-hour time, pallets as "
             f"a number, goods as a short description of what is carried.\n"
-            f"If a detail is not given in the message, use an empty string for it. Never guess a detail.")
+            f"If a detail is not given in the message, use an empty string for it. Never guess a detail."
+            + _rules_text())
+
+
+def p_calls():
+    u = next(iter(config.CALLS_USERS))
+    return (f"You are reading a haulier's phone system: a call log with a written record of what was said on each "
+            f"call. Only read: never change anything.\n"
+            f"1. On the sign-in page: {_sign_in('User name', u, config.CALLS_USERS[u]['password'])}.\n"
+            f"2. The Call log says 'N calls, M new'. Remember M. If M is 0, answer new_count=0 with no calls and "
+            f"stop.\n"
+            f"3. For EACH call marked NEW: click its 'Open' link, read 'What was said' to the end, then click "
+            f"'Back to call log'. Do not open calls marked heard.\n"
+            f"4. Answer with new_count = M and one entry per call you opened: call_id (shown on the call page, like "
+            f"C-3001), caller (the company name), is_order (true only if the caller asks the haulier to collect "
+            f"and deliver goods). For an order also give: customer_reference (the caller's order or purchase order "
+            f"number, written as letters, a dash, then the digits, for example AB-1234), collection_site as "
+            f"'Company, Town', delivery_site as 'Company, Town', collection_date as DD/MM/YYYY (the year is "
+            f"{datetime.now().year}), collection_time as HH:MM in 24-hour time, pallets as a number, goods as a short "
+            f"description of what is carried.\n"
+            f"If a detail was not said on the call, use an empty string for it. Never guess a detail."
+            + _rules_text())
 
 
 def p_reply(to_addr, subject, body):
@@ -588,8 +649,9 @@ def p_review(subject):
             f"You land on the 'Sent' page.\n"
             f"2. Find the row whose Subject is exactly: {subject}\n"
             f"   If there is no such row, answer found=false and stop. Otherwise click that row's 'Open' link.\n"
-            f"3. Answer found=true and copy exactly as shown: to (the To line), subject (the Subject line) and body "
-            f"(the whole message text in the box).")
+            f"3. Answer found=true and fill THREE SEPARATE answer fields, each copied exactly as shown: "
+            f"to = only the address in the To line; subject = only the text of the Subject line; "
+            f"body = only the message text in the box. Do not put the To or Subject into the body field.")
 
 
 def p_confirm(portal_ref, tms_ref):
@@ -867,6 +929,58 @@ def apply_monitor(agreed):
     return new, changed
 
 
+# ---------- learning from corrections ----------
+# When a person corrects a detail before saying yes, the board remembers it as a short standing rule for that
+# customer. On the next mailbox read the rule is added to Checker's instructions, and the board also checks the
+# answer and applies the rule itself if the agent did not. This is remembering corrections: no model is retrained.
+
+def lessons(customer=None):
+    rows = db.q("SELECT * FROM lessons WHERE active=1 ORDER BY id")
+    return [r for r in rows if customer is None or _squash(r["customer"]) == _squash(customer)]
+
+
+def add_lesson(customer, field, old, new, source):
+    if not _squash(old) or _squash(old) == _squash(new):
+        return None
+    db.run("UPDATE lessons SET active=0 WHERE active=1 AND customer=? AND field=? AND old=?", (customer, field, old))
+    text = (f"For {customer}: when the {PLAIN.get(LABELS[field], LABELS[field]).lower()} would be "
+            f"\u201c{old}\u201d, write \u201c{new}\u201d.")
+    lid = db.run("INSERT INTO lessons(at,customer,agent,field,old,new,text,source) VALUES (?,?,?,?,?,?,?,?)",
+                 (time.time(), customer, "Checker", field, old, new, text, source))
+    say(None, f"I will remember that. {text}", "Checker")
+    log(None, "lesson", f"lesson stored from a human correction: {text}")
+    return lid
+
+
+def forget_lesson(lesson_id):
+    db.run("UPDATE lessons SET active=0 WHERE id=?", (lesson_id,))
+
+
+def _rules_text():
+    rules = lessons()
+    if not rules:
+        return ""
+    return ("\nStanding rules from the planner, learned from earlier corrections. Apply them exactly:\n"
+            + "\n".join(f"- {r['text']}" for r in rules))
+
+
+def _apply_lessons(customer, data, job_id=None):
+    """Make sure every lesson for this customer is applied to what Checker read. Returns what was applied."""
+    applied = []
+    for r in lessons(customer):
+        got = data.get(r["field"], "")
+        if _squash(got) == _squash(r["new"]):
+            by = "Checker"                       # the agent followed the rule itself
+        elif _squash(got) == _squash(r["old"]):
+            data[r["field"]], by = r["new"], "the board"     # the agent missed it: the board applies it
+        else:
+            continue
+        db.run("UPDATE lessons SET used=used+1 WHERE id=?", (r["id"],))
+        applied.append({"field": r["field"], "old": r["old"], "new": r["new"], "by": by})
+        log(job_id, "lesson", f"lesson applied by {by}: {r['text']}")
+    return applied
+
+
 # ---------- orders that arrive by email: the agent reads, a person says yes before anything is typed ----------
 
 def read_mail():
@@ -877,6 +991,8 @@ def read_mail():
             return None
         job_id = _new_job("mail")
     say(job_id, "Checker is opening the orders mailbox to read the new emails.")
+    for r in lessons():
+        log(job_id, "lesson", f"lesson given to Checker in its instructions for this run: {r['text']}")
     res, started = _run(job_id, {"kind": "mail", "sim_steps": 8}, p_mail(), base_url() + "/mail/login", MailAnswer,
                         agent=config.AGENT_READ)
     if not res.ok:
@@ -903,47 +1019,102 @@ def read_mail():
     return True
 
 
-def _email_order(mid, m):
+def read_calls():
+    """One Checker run opens the phone system and reads each new call's written record. It runs when a call
+    comes in (the demo control), not at every look, so the other flows are untouched. A call can be misheard,
+    so a phoned order is shown to a person before anything is typed, exactly like an emailed one."""
+    with _guard:
+        if db.one("SELECT id FROM jobs WHERE kind='calls' AND status IN ('queued','running')"):
+            return None
+        job_id = _new_job("calls")
+    say(job_id, "Checker is opening the phone system to read the new call.")
+    for r in lessons():
+        log(job_id, "lesson", f"lesson given to Checker in its instructions for this run: {r['text']}")
+    res, started = _run(job_id, {"kind": "calls", "sim_steps": 6}, p_calls(), base_url() + "/calls/login",
+                        CallsAnswer, agent=config.AGENT_READ)
+    if not res.ok:
+        _finish(job_id, res, started, "Could not read the phone system")
+        say(job_id, "Checker could not read the phone system this time.")
+        return False
+    found = 0
+    for c in res.answer.get("calls") or []:
+        cid = " ".join(str(c.get("call_id", "")).split())
+        if not re.fullmatch(r"C-\d+", cid) or db.get_meta(f"call_seen:{cid}"):
+            continue
+        db.set_meta(f"call_seen:{cid}", "1")
+        if c.get("is_order"):
+            found += 1
+            caller = " ".join(str(c.get("caller", "")).split())
+            on_file = next((v[2] for word, v in config.EMAIL_ACCOUNTS.items() if word in caller.casefold()), "")
+            _email_order(cid, {**c, "sender": caller, "sender_address": on_file}, source="phone")
+    _finish(job_id, res, started, f"{len(res.answer.get('calls') or [])} calls read: {found} orders")
+    say(job_id, f"Checker read the call: {found} order{'s' if found != 1 else ''} in it." if found else
+        "Checker read the call: no order in it.")
+    log(job_id, "handoff", f"Checker -> board: phone system read, {found} orders")
+    return True
+
+
+def _email_order(mid, m, source="email"):
     sender = " ".join(str(m.get("sender", "")).split()) or "a customer"
     data = {k: " ".join(str(m.get(k, "")).split()) for k in ORDER_FIELDS}
     ref = " ".join(str(m.get("customer_reference", "")).split()).upper()
+    spoken = re.fullmatch(r"([A-Z]{2,4})[ -]?(\d{3,6})", ref)      # "HT4491" or "HT 4491" as heard on a call
+    if spoken:
+        ref = f"{spoken.group(1)}-{spoken.group(2)}"
     if not re.fullmatch(r"[A-Z]{2,4}-\d{3,6}", ref):
-        ref = f"EM-{mid[2:]}"                     # no usable order number in the email: use the message number
-    account = next((code for word, (code, _) in config.EMAIL_ACCOUNTS.items() if word in sender.casefold()), "")
+        ref = f"{'PH' if source == 'phone' else 'EM'}-{mid[2:]}"   # no usable order number: use the message number
+    account = next((v[0] for word, v in config.EMAIL_ACCOUNTS.items() if word in sender.casefold()), "")
     if order(ref):
         return                                     # already known: never make a second order from another email
-    now, meta = time.time(), {"message_id": mid, "sender": sender,
+    learned = _apply_lessons(sender, data)
+    now, meta = time.time(), {"message_id": mid, "sender": sender, "learned": learned,
                               "sender_address": " ".join(str(m.get("sender_address", "")).split())}
     gaps = missing_fields(data) + ([] if account else ["Customer account"])
     db.run("INSERT INTO orders(portal_ref,fingerprint,data_json,state,detected,updated,source,account,meta_json) "
            "VALUES (?,?,?,?,?,?,?,?,?)", (ref, fingerprint(data), json.dumps(data),
-                                         "needs_info" if gaps else "suggested", now, now, "email", account,
+                                         "needs_info" if gaps else "suggested", now, now, source, account,
                                          json.dumps(meta)))
-    link = f"/mail/message/{mid}"
+    link = f"/calls/call/{mid}" if source == "phone" else f"/mail/message/{mid}"
+    how = "phoned in" if source == "phone" else "emailed"
     if gaps:
         board.propose("missing_info", ref, fingerprint(data), f"Ask {sender}: {', '.join(gaps).lower()} missing "
-                      f"on their emailed order {ref}", notes="I cannot type this order in until this is known.",
+                      f"on their {how} order {ref}", notes="I cannot type this order in until this is known.",
                       area="Customer queries", importance=2, due=due_ts(data), link=link,
-                      why="The email does not give every detail the transport system needs.")
+                      why="The customer did not give every detail the transport system needs.")
     else:
-        say(None, f"Checker found an emailed order from {sender} ({ref}). Logger needs your yes before typing it in.",
-            "Checker")
-        log(None, "gate", f"human approval asked: type emailed order {ref} into the transport system?")
-        board.propose("email_order", ref, mid, f"{sender} emailed an order ({ref}). Shall I type it in?",
+        say(None, f"Checker found an order {sender} {how} ({ref}). Logger needs your yes before typing it in."
+            + (" I used what you taught me." if learned else ""), "Checker")
+        log(None, "gate", f"human approval asked: type {how} order {ref} into the transport system?")
+        board.propose("email_order", ref, mid, f"{sender} {how} an order ({ref}). Shall I type it in?",
                       notes=f"{data['pallets']} pallets of {data['goods'].lower()}, {data['collection_site']} to "
                             f"{data['delivery_site']}, pick-up {data['collection_date']} at {data['collection_time']}."
-                            f" Please compare with the email before saying yes.", area="Approvals", importance=2,
-                      due=due_ts(data), link=link, why="An emailed order is typed in only after a person says yes.")
+                            f" Please compare with what the customer said before saying yes.", area="Approvals",
+                      importance=2, due=due_ts(data), link=link,
+                      why="An emailed or phoned order is typed in only after a person says yes.")
 
 
-def answer_email_order(portal_ref, yes):
-    """The person's yes or no to an emailed order. Yes: it joins the normal flow (look first, type in, prove)."""
+def answer_email_order(portal_ref, yes, changes=None):
+    """The person's yes or no to an emailed order. Yes: it joins the normal flow (look first, type in, prove).
+    `changes` are details the person corrected before saying yes: they are used for this order and remembered
+    as lessons for the next email from the same customer."""
     with _guard:
         o = order(portal_ref)
         if not o or o["state"] != "suggested":
             return False
-        _set_order(portal_ref, state="new" if yes else "dismissed")
-    log(None, "gate", f"human said {'YES' if yes else 'NO'}: type emailed order {portal_ref} in")
+        data, fixed = dict(o["data"]), []
+        for key, value in (changes or {}).items():
+            value = " ".join(str(value).split())
+            if yes and key in ORDER_FIELDS and value and _squash(value) != _squash(data.get(key)):
+                fixed.append((key, data.get(key, ""), value))
+                data[key] = value
+        if fixed and missing_fields(data):
+            return False
+        _set_order(portal_ref, state="new" if yes else "dismissed", data_json=json.dumps(data),
+                   fingerprint=fingerprint(data))
+    log(None, "gate", f"human said {'YES' if yes else 'NO'}: type emailed order {portal_ref} in"
+                      + (f", with {len(fixed)} correction{'s' if len(fixed) != 1 else ''}" if fixed else ""))
+    for key, old, new in fixed:
+        add_lesson(o["meta"].get("sender", "this customer"), key, old, new, f"corrected on {portal_ref}")
     for c in db.q("SELECT id FROM cards WHERE connector=? AND source_mid=? AND source_sent LIKE 'email_order:%' "
                   "AND deleted=0", (board.CONNECTOR, portal_ref)):
         if yes:
@@ -1039,10 +1210,6 @@ def _hand_to_person(portal_ref, expected, title, problems, state="handed_over"):
                   why="The agent could not confirm this order is correct in the transport system.")
 
 
-def _squash(text):
-    return " ".join(str(text or "").split()).casefold()
-
-
 def _propose_reply(portal_ref, preapproved=False):
     """Reviewer has passed the order: work out what Responder should tell the customer, and ask a person first.
     Nothing reaches a customer without a yes. `preapproved` is for a change the person has just said yes to
@@ -1052,9 +1219,16 @@ def _propose_reply(portal_ref, preapproved=False):
             or o["confirm"] in ("told", "checked", "telling"):
         return None
     d, tms = o["data"], o["tms_ref"]
-    if o.get("source") == "email":
+    if o.get("source") in ("email", "phone"):
         kind, to_name = "email", o["meta"].get("sender", "the customer")
         to_addr = o["meta"].get("sender_address", "")
+        if "@" not in to_addr:      # Checker did not read an address to reply to: a person has to do this one
+            _set_order(portal_ref, confirm="failed")
+            board.propose("confirm_failed", portal_ref, "no-address", f"Tell {to_name} yourself: {portal_ref} is "
+                          f"booked as {tms}", notes="I could not read an email address to reply to.",
+                          area="Customer queries", importance=2, due=due_ts(d), link="/mail/inbox",
+                          why="The customer is still waiting for a confirmation.")
+            return None
         subject = f"Booked: your order {portal_ref} (our job {tms})"
         body = (f"Hello, thank you for your order {portal_ref}. It is booked with us as job {tms}: pick-up from "
                 f"{d['collection_site']} on {d['collection_date']} at {d['collection_time']}, delivery to "
@@ -1154,32 +1328,57 @@ def _send_reply(rid):
     return True
 
 
+def _unpack_review(a):
+    """What Reviewer read, as (to, subject, body). In one live run the agent put all three into the body field
+    ('To: ... Subject: ... Body: ...') and left the other two empty. The content was right; only the packing was
+    off. So if 'to' or 'subject' is empty, look for those labels inside the body before comparing."""
+    to, subject, body = str(a.get("to") or ""), str(a.get("subject") or ""), str(a.get("body") or "")
+    if not _squash(to) or not _squash(subject):
+        m_to = re.search(r"(?im)^\s*To:\s*(.+)$", body)
+        m_subject = re.search(r"(?im)^\s*Subject:\s*(.+)$", body)
+        m_body = re.search(r"(?is)\b(?:Body|Message):\s*(.+)$", body)
+        if m_to and m_subject and m_body:
+            to, subject, body = m_to.group(1), m_subject.group(1), m_body.group(1)
+    return to, subject, body
+
+
 def _review_reply(rid):
     """Reviewer reads the sent email back with a read-only sign-in; our code compares it with what was approved.
+    A reading that does not match is read once more before a person is bothered.
     (For a confirmation on the customer's page, Checker's next look does the same job: see monitor().)"""
     r = db.one("SELECT * FROM replies WHERE id=?", (rid,))
     ref = r["portal_ref"]
     log(None, "handoff", f"board -> Reviewer: read back the email sent about {ref}")
     say(None, f"Reviewer is reading back the email sent about {ref}.", "Reviewer")
-    job_id = _new_job("review", ref)
-    res, started = _run(job_id, {"kind": "review", "portal_ref": ref, "subject": r["subject"], "sim_steps": 5},
-                        p_review(r["subject"]), base_url() + "/mail/login?next=/mail/sent", ReviewAnswer,
-                        agent=config.AGENT_READ)
-    a = res.answer if res.ok else {}
     wrong = []
-    if not res.ok:
-        wrong.append("the read-back did not finish")
-    elif not a.get("found"):
-        wrong.append("the email is not in the sent folder")
-    else:
-        wrong += [name for name, got, want in (("To", a.get("to"), r["to_addr"]), ("Subject", a.get("subject"),
-                  r["subject"]), ("Message", a.get("body"), r["body"])) if _squash(got) != _squash(want)]
-    _finish(job_id, res, started, "The sent email says what was approved" if not wrong else
-            "Differs from what was approved: " + ", ".join(wrong))
+    for attempt in (1, 2):
+        job_id = _new_job("review", ref)
+        res, started = _run(job_id, {"kind": "review", "portal_ref": ref, "subject": r["subject"], "sim_steps": 5},
+                            p_review(r["subject"]), base_url() + "/mail/login?next=/mail/sent", ReviewAnswer,
+                            agent=config.AGENT_READ)
+        a = res.answer if res.ok else {}
+        wrong = []
+        if not res.ok:
+            wrong.append("the read-back did not finish")
+        elif not a.get("found"):
+            wrong.append("the email is not in the sent folder")
+        else:
+            got_to, got_subject, got_body = _unpack_review(a)
+            wrong += [name for name, got, want in (("To", got_to, r["to_addr"]), ("Subject", got_subject, r["subject"]),
+                                                    ("Message", got_body, r["body"])) if _squash(got) != _squash(want)]
+        _finish(job_id, res, started, "The sent email says what was approved" if not wrong else
+                "Differs from what was approved: " + ", ".join(wrong))
+        if not wrong:
+            break
+        if attempt == 1:
+            say(None, f"Reviewer: one reading of the email about {ref} did not match. Reading it once more.",
+                "Reviewer")
     if not wrong:
         db.run("UPDATE replies SET status='reviewed', review='match' WHERE id=?", (rid,))
         _set_order(ref, confirm="checked")
+        board.withdraw(ref, "reply_differs")
         say(None, f"Reviewer checked the email about {ref}: it says what you approved.", "Reviewer")
+        log(None, "handoff", f"Reviewer -> board: email about {ref} PASSED (code compared it with the approved words)")
         return True
     db.run("UPDATE replies SET review=? WHERE id=?", ("; ".join(wrong), rid))
     say(None, f"Reviewer could not confirm the email about {ref}. A person needs to look.", "Reviewer")

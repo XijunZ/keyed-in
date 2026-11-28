@@ -24,7 +24,7 @@ next one, and it stops for a person's yes where something is carried out.
 
 | Agent | What it does on screen | Sign-in it uses | Can it change anything? |
 |---|---|---|---|
-| **Checker** | Reads the customer's order page (two runs that must agree) and the orders mailbox. | customer page, mailbox | No. It only reads. |
+| **Checker** | Reads the customer's order page (two runs that must agree), the orders mailbox and the phone system's call records. | customer page, mailbox, phone system | No. It only reads. |
 | **Logger** | Types an order into the transport system; makes an approved change. | `planner` | Yes, in the transport system only. |
 | **Reviewer** | Looks first (is the order already there?), reads back what Logger saved, reads back what Responder sent. Our code compares what it read with the order. | read-only `auditor`, read-only mailbox | No. Its sign-ins cannot change anything. |
 | **Responder** | Tells the customer: marks the order confirmed on their page, or sends the approved email from the mock outbox. | customer page, mailbox | Only after a person's yes. |
@@ -38,14 +38,33 @@ person has said yes.
 
 **Human yes gates** (each a big yes/no on the board or a phone-sized page, and a line in the log):
 1. before Logger changes an order that is already booked (that yes also covers telling the customer it is done);
-2. before Logger types in an order that arrived by email (free text can be misread);
+2. before Logger types in an order that arrived by email or phone (free text can be misread, a call misheard);
 3. before Responder tells a customer anything.
 Each gate is enforced by the program or the mock tool, not by asking the agent nicely: the Logger and Responder
 runs for gates 2 and 3 are not started until the yes exists; the transport system refuses a change without a
 one-time code tied to the approved change; the outbox refuses any message that is not the approved one, word for word.
 
-**Three kinds of work with the same four agents:** (a) a new order on the customer's website, (b) a changed order,
-(c) an order that arrives by email.
+**Four kinds of work with the same four agents:** (a) a new order on the customer's website, (b) a changed order,
+(c) an order that arrives by email, (d) an order taken over the phone.
+
+**Voice as a way in (the one outside service besides the H agents).** A short recorded customer call (invented,
+spoken by a synthetic voice made with ElevenLabs text-to-speech, kept in `static/calls/`) is sent to ElevenLabs
+speech-to-text (`POST /v1/speech-to-text`, model `scribe_v2`, both checked in their documentation on 28 Nov 2026).
+The text that comes back is stored on the mock phone system's page, which says how it was made. Checker then signs
+in to that page and reads the call on screen like a person would, turning spoken wording ("two thirty in the
+afternoon", "H T four four nine one") into the order's fields. A call can be misheard, so the order waits for a
+person's yes before Logger types it in; its confirmation goes by email to the address on file, after a yes.
+This path runs when a call comes in, not at every look. Without an ElevenLabs key the page stores a stand-in
+written record and says so in plain words; nothing pretends to be speech-to-text.
+
+**Learns from your corrections.** When a person corrects a detail of an emailed order before saying yes (for
+example the pick-up place, written the way the haulier's own system names it), the board stores the correction
+as a short standing rule for that customer, in plain words. On every later mailbox read the rule is put into
+Checker's instructions, and when Checker's answer comes back the board checks that the rule was followed and
+applies it itself if it was not. The board shows the list ("What I have learned from you", with how often each
+rule was used and a "Forget this" button), marks an order that used a rule, and the technical log shows when a
+rule is stored, given to an agent and applied, and by whom. To be exact about what this is: it is a feedback loop
+that remembers corrections and feeds them into the next runs' instructions. No model is trained or changed.
 
 **Other parts:** a "needs a person" list (most urgent first, re-rank by hand); three numbers; a "keep looking by
 itself" switch; a static panel of where work comes in and goes out, each marked working or planned.
@@ -69,8 +88,8 @@ The comparison in the proof step is plain code on purpose: the agent reads, our 
 A **practice mode** (a script fills the same forms) exists for local tests only; it is labelled and counted apart.
 
 ## What is mock
-Three fictional websites with invented data, none with an API: the customer's order page ("Norvane Orders"), the
-transport system ("Cargowick TMS") and the haulier's shared orders mailbox (webmail). The haulier, customers,
+Four fictional websites with invented data, none with an API: the customer's order page ("Norvane Orders"), the
+transport system ("Cargowick TMS"), the haulier's shared orders mailbox (webmail) and its phone system's call log. The haulier, customers,
 sites, logins, orders and emails are all invented.
 "Minutes saved" assumes 6 minutes of typing by hand per order (shown as an assumption).
 
@@ -93,8 +112,8 @@ supervisor code. Nothing was copied: no vendor name, logo, colour, screenshot or
   seconds, watch and replay links) and a feed of real events (actions, custom tool calls, typed answers, hand-offs,
   human approvals), with how many sessions are running against the limit of three.
 - **Yes/no pages** (`/approve/<link>` for a change, `/reply/<link>` for telling a customer): phone-sized.
-- **Mock TMS** (`/tms/...`), **mock customer page** (`/portal/...`) and **mock orders mailbox** (`/mail/...`):
-  what the agents operate.
+- **Mock TMS** (`/tms/...`), **mock customer page** (`/portal/...`), **mock orders mailbox** (`/mail/...`) and
+  **mock phone system** (`/calls/...`): what the agents operate.
 
 ## Agent flows (each run starts at a given URL, about eight actions)
 - **Read the customer page, twice:** two agent runs sign in at the same time and each returns every row plus the

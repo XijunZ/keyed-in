@@ -338,7 +338,10 @@ check("an email that is not an order makes nothing", len(db.q("SELECT * FROM ord
 check("opened emails are marked read", db.one("SELECT COUNT(*) AS n FROM mail_messages WHERE unread=1")["n"] == 0)
 engine.read_mail()
 check("reading again makes nothing new", len(db.q("SELECT * FROM orders WHERE source='email'")) == 1)
-check("yes starts the normal flow", engine.answer_email_order("HT-4471", True) is True)
+check("yes with a correction starts the normal flow",
+      engine.answer_email_order("HT-4471", True, {"collection_site": "Harbwick Tiles Yard 2, Kettering"}) is True)
+check("the correction is remembered as a lesson in plain words",
+      len(engine.lessons()) == 1 and "Harbwick Tiles Yard 2, Kettering" in engine.lessons()[0]["text"])
 for _ in range(100):
     time.sleep(0.1)
     if engine.order("HT-4471")["state"] == "proved" and not engine.busy("HT-4471"):
@@ -347,6 +350,8 @@ o = engine.order("HT-4471")
 row = db.one("SELECT account, pallets FROM tms_orders WHERE customer_ref='HT-4471'")
 check("the emailed order is typed in under that customer's account and proved",
       o["state"] == "proved" and row and row["account"] == "HBW01" and row["pallets"] == "6")
+check("the corrected detail is what was typed in", db.one(
+      "SELECT collection_site FROM tms_orders WHERE customer_ref='HT-4471'")["collection_site"] == "Harbwick Tiles Yard 2, Kettering")
 r = db.one("SELECT * FROM replies WHERE portal_ref='HT-4471'")
 check("the confirmation email waits for a yes, with the words shown",
       o["confirm"] == "waiting" and r["status"] == "proposed" and r["kind"] == "email" and "HT-4471" in r["subject"]
@@ -370,22 +375,88 @@ check("after the yes Responder sends exactly the approved email",
 check("Reviewer reads the sent email back and it matches",
       engine.order("HT-4471")["confirm"] == "checked" and
       db.one("SELECT status FROM replies WHERE id=?", (r["id"],))["status"] == "reviewed")
+packed = {"found": True, "to": "", "subject": "", "body": f"found=true\n\nTo: {r['to_addr']}\nSubject: {r['subject']}\nBody: {r['body']}"}
+check("a read-back with all three values packed into one field is still compared correctly",
+      [engine._squash(x) for x in engine._unpack_review(packed)] ==
+      [engine._squash(r["to_addr"]), engine._squash(r["subject"]), engine._squash(r["body"])])
+check("a read-back with different words is still caught",
+      engine._squash(engine._unpack_review({**packed, "body": packed["body"] + " PS ring me"})[2]) != engine._squash(r["body"]))
 check("a different message is still refused by the mailbox", b"Not sent" in tms_none().post(
       "/mail/compose", data={"to": r["to_addr"], "subject": r["subject"], "body": r["body"] + " PS call me"}).data)
 check("the read-only mailbox sign-in cannot send", app.test_client().get("/mail/compose").status_code == 302 and
       reader().get("/mail/compose").status_code == 403)
 check("a second yes does nothing", engine.answer_email_order("HT-4471", True) is False)
-mock_mail.customer_emails_order()      # this one has no pick-up time
+mock_mail.customer_emails_order()      # the next email names the same pick-up place the old way
+check("the rule is in Checker's instructions for the next mailbox read",
+      "Harbwick Tiles Yard 2, Kettering" in engine.p_mail() and "Standing rules" in engine.p_mail())
 engine.read_mail()
-check("an emailed order with a detail missing goes to a person, not to the TMS",
-      engine.order("HT-4480")["state"] == "needs_info" and any("HT-4480" in c["title"] for c in board.open_cards()))
-mock_mail.customer_emails_order()
-engine.read_mail()
+o2 = engine.order("HT-4482")
+check("the next email from that customer is corrected without being told",
+      o2["data"]["collection_site"] == "Harbwick Tiles Yard 2, Kettering" and o2["meta"]["learned"][0]["by"] == "the board"
+      and engine.lessons()[0]["used"] == 1)
+check("the technical log shows the lesson being given and applied",
+      len(db.q("SELECT id FROM agent_log WHERE kind='lesson'")) >= 3)
 check("no to an emailed order: nothing typed, not suggested again",
       engine.answer_email_order("HT-4482", False) is True and engine.order("HT-4482")["state"] == "dismissed" and
       not db.q("SELECT ref FROM tms_orders WHERE customer_ref='HT-4482'") and
       not any("HT-4482" in c["title"] for c in board.suggestions()))
+engine.forget_lesson(engine.lessons()[0]["id"])
+check("a forgotten lesson is no longer given to the agent", "Standing rules" not in engine.p_mail())
+mock_mail.customer_emails_order()
+mock_mail.customer_emails_order()      # the second of these has no pick-up time
+engine.read_mail()
+check("an emailed order with a detail missing goes to a person, not to the TMS",
+      engine.order("HT-4480")["state"] == "needs_info" and any("HT-4480" in c["title"] for c in board.open_cards()))
+check("after forgetting, the old wording is left as the customer wrote it",
+      engine.order("HT-4480")["data"]["collection_site"] == "Harbwick Tiles, Kettering")
 check("the desk page shows emailed orders", "by email" in app.test_client().get("/fragment").get_data(as_text=True))
+
+# --- an order that arrives by phone ---
+db.init(reset=True)
+db.set_meta("mode", "sim")
+import mock_calls  # noqa: E402
+check("the phone system needs a sign-in", app.test_client().get("/calls/log").status_code == 302)
+os.environ.pop("ELEVENLABS_API_KEY", None)
+cid, how = mock_calls.customer_phones()
+check("without a speech-to-text key the written record is a stand-in, and the page says so",
+      how == "stand-in" and db.one("SELECT source FROM calls WHERE id=?", (cid,))["source"] == "stand-in")
+fd = app.test_client()
+fd.post("/calls/login", data={"username": "frontdesk", "password": config.CALLS_USERS["frontdesk"]["password"]})
+check("the call page labels a stand-in honestly", b"Stand-in written record" in fd.get(f"/calls/call/{cid}").data)
+db.run("UPDATE calls SET heard=0 WHERE id=?", (cid,))
+real_calls = engine.StubRunner._calls
+
+
+def heard(self, task, tools):      # speech-to-text writes the order number without its dash
+    answer = real_calls(self, task, tools)
+    answer["calls"][0]["customer_reference"] = "HT4491"
+    return answer
+
+
+engine.StubRunner._calls = heard
+check("Checker reads the phone system", engine.read_calls() is True)
+engine.StubRunner._calls = real_calls
+check("an order number heard without its dash is written the usual way", engine.order("HT-4491") is not None)
+o = engine.order("HT-4491")
+check("a phoned order waits for a person's yes, under the right customer account",
+      o and o["state"] == "suggested" and o["source"] == "phone" and o["account"] == "HBW01"
+      and o["data"]["collection_time"] == "14:30")
+check("nothing is typed before the yes", not db.q("SELECT ref FROM tms_orders WHERE customer_ref='HT-4491'"))
+check("reading again makes nothing new", engine.read_calls() is True and len(db.q("SELECT * FROM orders")) == 1)
+engine.answer_email_order("HT-4491", True)
+for _ in range(120):
+    time.sleep(0.05)
+    if engine.order("HT-4491")["confirm"] == "waiting" and not engine.busy("HT-4491"):
+        break
+o = engine.order("HT-4491")
+r = db.one("SELECT * FROM replies WHERE portal_ref='HT-4491'")
+check("after the yes the phoned order is typed in and proved",
+      o["state"] == "proved" and db.one("SELECT pallets FROM tms_orders WHERE customer_ref='HT-4491'")["pallets"] == "8")
+check("its confirmation would go to the customer's email on file, after a yes",
+      r and r["status"] == "proposed" and r["to_addr"] == "despatch@harbwick-tiles.example")
+check("the board shows the phoned order", "by phone" in app.test_client().get("/fragment").get_data(as_text=True))
+check("the call page is reachable by the agent through the public address, the board is not",
+      app.test_client().get("/calls/login", headers=pub).status_code == 200)
 
 # --- board: auto-rank and re-rank ---
 db.init(reset=True)

@@ -28,8 +28,12 @@ MAIL_USERS = {   # the shared orders mailbox: one sign-in that can send, one tha
     "orders": {"password": os.getenv("MAIL_PASSWORD", "inbox-9753"), "role": "send"},
     "reader": {"password": os.getenv("MAIL_READER_PASSWORD", "lookonly-8642"), "role": "read"},
 }
-# Customers who order by email: a word from the sender's name -> (their account code in the TMS, their name)
-EMAIL_ACCOUNTS = {"harbwick": ("HBW01", "Harbwick Tiles")}
+CALLS_USERS = {"frontdesk": {"password": os.getenv("CALLS_PASSWORD", "ringring-7531")}}   # the phone system
+# Customers who order by email or phone: a word from their name -> (account code in the TMS, name, email on file)
+EMAIL_ACCOUNTS = {"harbwick": ("HBW01", "Harbwick Tiles", "despatch@harbwick-tiles.example")}
+# ElevenLabs speech-to-text, used only when ELEVENLABS_API_KEY is set in .env (otherwise a labelled stand-in)
+ELEVENLABS_STT_URL = os.getenv("ELEVENLABS_STT_URL", "https://api.elevenlabs.io/v1/speech-to-text")
+ELEVENLABS_STT_MODEL = os.getenv("ELEVENLABS_STT_MODEL", "scribe_v2")   # checked in the ElevenLabs docs, 28 Nov 2026
 
 # --- Where things live ---
 DB_PATH = Path(os.getenv("DESK_DB", ROOT / "data" / "desk.sqlite"))
@@ -66,13 +70,13 @@ CONFIRM_BACK = os.getenv("CONFIRM_BACK", "1") == "1"
 MANUAL_MINUTES_PER_ORDER = 6
 
 # What the public address may serve. Default: the two mock sites only. The desk stays on this computer.
-PUBLIC_PATHS = tuple(os.getenv("PUBLIC_PATHS", "/tms,/portal,/mail,/healthz,/approve/,/reply/,/static/").split(","))
+PUBLIC_PATHS = tuple(os.getenv("PUBLIC_PATHS", "/tms,/portal,/mail,/calls,/healthz,/approve/,/reply/,/static/").split(","))
 
 # --- Connections panel: where work comes in and where it goes out. Honest labels: only "working" ones work. ---
 CONNECTIONS_IN = [
     ("Customer's order website", "working", "Checker signs in and reads new and changed orders, like a person would. (Mock website.)"),
     ("Orders sent by email", "working", "Checker opens the shared orders mailbox and reads each new email. You say yes before an emailed order is typed in. (Mock mailbox.)"),
-    ("Orders taken by phone", "planned", "Read the written record of a phone call and pick out the order."),
+    ("Orders taken by phone", "working", "The recorded call is turned into text (by ElevenLabs speech-to-text when a key is set; otherwise a labelled stand-in), and Checker reads it on the phone system's page. You say yes before it is typed in. (Mock phone system.)"),
     ("Another transport system", "planned", "Pick up jobs passed over from a pallet network or a partner haulier."),
 ]
 CONNECTIONS_OUT = [

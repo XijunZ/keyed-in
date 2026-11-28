@@ -114,3 +114,16 @@ table.techruns tr.live td{background:#132d49}.techbox a{color:#7cc4ff}.dim{color
 table.orders{table-layout:fixed}table.orders th:nth-child(1),table.orders td:nth-child(1){width:112px}
 table.orders th:nth-child(3),table.orders td:nth-child(3){width:240px}table.orders th:nth-child(4),table.orders td:nth-child(4){width:158px}
 .orders td{font-size:14px}.orders .acts{text-align:right}.orders .acts .sub{font-size:11px}
+details.fix{margin-top:6px;text-align:left}details.fix summary{font-size:12px;color:var(--busy);cursor:pointer}
+.fixform{background:#f7f9fb;border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:4px}
+.fixform label{display:block;font-size:11px;color:var(--muted);margin-bottom:5px}.fixform input{display:block;width:100%;font-size:13px;padding:4px 6px}
+.learned{font-size:12px;color:var(--good);font-weight:700;margin-top:3px}.klesson .fx{color:#f4a6c0;font-weight:700}
+.fixform{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}.fixform .fixgo{grid-column:1 / -1;display:flex;gap:10px;align-items:center}
+details.fix summary{font-size:13px}
+.shots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0}
+.shotbox{display:block;background:#132d49;border:1px solid #24405f;border-radius:6px;overflow:hidden;text-decoration:none;color:#d6e2ee;font-size:10.5px}
+.shotbox.live{border-color:var(--accent)}.shotbox img{display:block;width:100%;height:118px;object-fit:cover;object-position:top left;background:#fff}
+.shotbox span{display:block;padding:3px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.shotbox span .role{display:inline-block}
+.nextcards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}@media(max-width:1000px){.nextcards{grid-template-columns:1fr 1fr}}
+.nextcard{border:1px dashed #b9c3ce;border-radius:8px;padding:10px 12px;background:#f7f9fb;color:var(--muted)}
+.nextcard b{display:block;color:var(--ink);margin-bottom:4px}.nextcard span{font-size:13px}

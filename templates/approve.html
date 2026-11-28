@@ -16,8 +16,8 @@
 {% if a.status == 'pending' %}
 <form method="post"><button class="big yes" name="decision" value="approve">&#10003; Yes, change it</button>
 <button class="big no" name="decision" value="deny">&#10007; No, leave it as it is</button></form>
-<div class="sub">I am waiting for you and have changed nothing. If you say yes, I make this one change in your transport system and then check it. If you say no, nothing changes.</div>
-{% elif a.status == 'approved' %}<div class="done good">&#10003; You said yes. I am making the change now, then I will check it.</div>
+<div class="sub">Logger is waiting for you and has changed nothing. If you say yes, Logger makes this one change in your transport system, Reviewer checks it, and Responder tells your customer it is done. If you say no, nothing changes.</div>
+{% elif a.status == 'approved' %}<div class="done good">&#10003; You said yes. Logger is making the change now; Reviewer will check it and Responder will tell your customer.</div>
 {% elif a.status == 'denied' %}<div class="done bad">&#10007; You said no. Nothing was changed.</div>
 {% else %}<div class="done muted">Nobody answered in time. Nothing was changed.</div>{% endif %}
 {% if a.summary %}<details style="margin-top:14px"><summary>What the agent wrote</summary><div class="sub">"{{ a.summary }}"</div></details>{% endif %}

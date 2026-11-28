@@ -23,7 +23,11 @@ CREATE TABLE IF NOT EXISTS portal_orders (
 CREATE TABLE IF NOT EXISTS mail_messages (
   id TEXT PRIMARY KEY, sender_name TEXT, sender_addr TEXT, subject TEXT, body TEXT, received REAL, unread INTEGER,
   truth TEXT);
--- Desk: what the engine knows about each order (from the customer's website or from an email)
+-- Mock phone system: the call log with a written record of each call. `truth` is for the practice runner only.
+CREATE TABLE IF NOT EXISTS calls (
+  id TEXT PRIMARY KEY, caller_name TEXT, caller_number TEXT, received REAL, seconds INTEGER, transcript TEXT,
+  source TEXT, audio TEXT, heard INTEGER, truth TEXT);
+-- Desk: what the engine knows about each order (from the customer's website, an email or a phone call)
 CREATE TABLE IF NOT EXISTS orders (
   portal_ref TEXT PRIMARY KEY, fingerprint TEXT, data_json TEXT, pending_json TEXT, state TEXT,
   tms_ref TEXT, proof TEXT, proof_detail TEXT, detected REAL, proved REAL, updated REAL,
@@ -34,7 +38,8 @@ CREATE TABLE IF NOT EXISTS jobs (
   id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, portal_ref TEXT, mode TEXT, status TEXT, note TEXT,
   session_id TEXT, view_url TEXT, replay_url TEXT, outcome TEXT, error TEXT, answer_json TEXT,
   steps INTEGER, seconds REAL, created REAL, started REAL, finished REAL, role TEXT DEFAULT '', agent TEXT DEFAULT '',
-  model TEXT DEFAULT '', tokens_in INTEGER, tokens_out INTEGER);
+  model TEXT DEFAULT '', tokens_in INTEGER, tokens_out INTEGER, shot_url TEXT DEFAULT '',
+  share_url TEXT DEFAULT '');
 -- Desk: approvals a person must give before the agent may amend
 CREATE TABLE IF NOT EXISTS approvals (
   id INTEGER PRIMARY KEY AUTOINCREMENT, token TEXT UNIQUE, job_id INTEGER, portal_ref TEXT, tms_ref TEXT,
@@ -64,13 +69,17 @@ CREATE TABLE IF NOT EXISTS agent_log (id INTEGER PRIMARY KEY AUTOINCREMENT, job_
 CREATE TABLE IF NOT EXISTS replies (
   id INTEGER PRIMARY KEY AUTOINCREMENT, token TEXT UNIQUE, portal_ref TEXT, kind TEXT, to_name TEXT, to_addr TEXT,
   subject TEXT, body TEXT, tms_ref TEXT, status TEXT, created REAL, decided REAL, sent REAL, review TEXT);
+-- Desk: what the board has learned from a person's corrections. Remembered rules, not model training.
+CREATE TABLE IF NOT EXISTS lessons (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, at REAL, customer TEXT, agent TEXT, field TEXT, old TEXT, new TEXT,
+  text TEXT, source TEXT, used INTEGER DEFAULT 0, active INTEGER DEFAULT 1);
 -- Mock orders mailbox: messages sent from it
 CREATE TABLE IF NOT EXISTS mail_sent (id TEXT PRIMARY KEY, to_addr TEXT, subject TEXT, body TEXT, sent REAL,
   sent_by TEXT);
 """
 
-TABLES = ["tms_orders", "tms_audit", "portal_orders", "mail_messages", "orders", "jobs", "approvals", "cards", "events",
-          "connectors", "corrections", "meta", "narration", "agent_log", "replies", "mail_sent"]
+TABLES = ["tms_orders", "tms_audit", "portal_orders", "mail_messages", "calls", "orders", "jobs", "approvals", "cards", "events",
+          "connectors", "corrections", "meta", "narration", "agent_log", "replies", "mail_sent", "lessons"]
 
 
 @contextmanager
@@ -146,7 +155,8 @@ def init(reset=False):
         added = {"orders": (("confirm", "TEXT DEFAULT ''"), ("confirmed", "REAL"), ("source", "TEXT DEFAULT 'portal'"),
                             ("account", "TEXT DEFAULT ''"), ("meta_json", "TEXT DEFAULT '{}'")),
                  "jobs": (("role", "TEXT DEFAULT ''"), ("agent", "TEXT DEFAULT ''"), ("model", "TEXT DEFAULT ''"),
-                          ("tokens_in", "INTEGER"), ("tokens_out", "INTEGER")),
+                          ("tokens_in", "INTEGER"), ("tokens_out", "INTEGER"), ("shot_url", "TEXT DEFAULT ''"),
+                          ("share_url", "TEXT DEFAULT ''")),
                  "narration": (("role", "TEXT DEFAULT ''"),)}
         for table, columns in added.items():
             have = {r[1] for r in c.execute(f"PRAGMA table_info({table})").fetchall()}

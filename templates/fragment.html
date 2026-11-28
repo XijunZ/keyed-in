@@ -23,11 +23,12 @@
 
 {% if needs %}<div class="needyou">&#9873; <b>{{ needs }} thing{{ 's' if needs != 1 }} need{{ '' if needs != 1 else 's' }} your yes or no.</b> {{ 'They are' if needs != 1 else 'It is' }} at the top of the list below.
   {% if pending_approvals %}<a class="btn primary" href="/approve/{{ pending_approvals[0].token }}" target="_blank">Open on a phone-sized page</a>
-  {% elif pending_replies %}<a class="btn primary" href="/reply/{{ pending_replies[0].token }}" target="_blank">Open on a phone-sized page</a>{% endif %}</div>{% endif %}
+  {% elif pending_replies %}<a class="btn primary" href="/reply/{{ pending_replies[0].token }}" target="_blank">Open on a phone-sized page</a>{% endif %}
+  {% if pending_replies|length > 1 %}<button class="btn" style="float:right;margin:-3px 8px 0 0" data-post="/act/tellall" data-confirm="Tell all {{ pending_replies|length }} customers that their orders are booked?">Yes, tell all {{ pending_replies|length }} customers</button>{% endif %}</div>{% endif %}
 
 <div class="lanes">
 {% for l in lanes %}<div class="lane {{ 'on' if l.running }}">
-  <div class="lanehead"><span class="lanename">{{ l.name }}</span>{% if l.running %}<span class="badge busy">working{{ ' &times;' ~ l.running if l.running > 1 }}</span>{% else %}<span class="badge muted">waiting</span>{% endif %}</div>
+  <div class="lanehead"><span class="lanename">{{ l.name }}</span>{% if l.running %}<span class="badge busy">working{{ ' ×' ~ l.running if l.running > 1 }}</span>{% else %}<span class="badge muted">waiting</span>{% endif %}</div>
   <div class="lanedoes">{{ l.does }}</div>
   <div class="laneline">{{ l.line or 'Nothing yet.' }}</div>
   <div class="lanecount">{{ l.done }} run{{ 's' if l.done != 1 }} finished</div>
@@ -37,10 +38,15 @@
 <div class="panel"><h2>Your customers' orders</h2>
 {% if orders %}<table class="orders"><tr><th>Order</th><th>What it is</th><th>Where it stands</th><th></th></tr>
 {% for o in orders %}<tr>
-  <td class="ref">{{ o.portal_ref }}{% if o.tms_ref %}<div class="sub">saved as {{ o.tms_ref }}</div>{% endif %}
-    <div class="sub src">{{ 'by email' if o.source == 'email' else "customer's website" }}</div></td>
+  <td class="ref">{{ o.portal_ref }}{% if o.tms_ref %}<div class="sub">job number {{ o.tms_ref }}</div>{% endif %}
+    <div class="sub src">{{ {'email': 'by email', 'phone': 'by phone'}.get(o.source, "customer's website") }}</div></td>
   <td>{{ o.data.collection_site }} &rarr; {{ o.data.delivery_site }}
     <div class="sub">{{ o.data.collection_date }} at {{ o.data.collection_time or 'time not given' }} &middot; {{ (o.data.pallets ~ ' pallets') if o.data.pallets else 'number of pallets missing' }} &middot; {{ o.data.goods }}</div>
+    {% if o.state == 'suggested' %}<details class="fix"><summary>Something is not right? Correct it before saying yes</summary>
+        <div class="fixform">{% for key, label in fields %}<label>{{ label }}<input type="text" name="{{ key }}" value="{{ o.data[key] }}"></label>{% endfor %}
+        <div class="fixgo"><button class="primary" data-post="/act/yes/{{ o.portal_ref }}" data-form="1">Yes, type it in with my corrections</button>
+        <span class="sub">I will remember what you correct and use it next time for this customer.</span></div></div></details>{% endif %}
+    {% for l in o.meta.learned or [] %}<div class="learned">&#9733; Learned from you: {{ l.old }} is written as <b>{{ l.new }}</b></div>{% endfor %}
     {% for c in o.changes %}<div class="change">Customer changed {{ c.field|lower }}: <s>{{ c.old or 'blank' }}</s> &rarr; <b>{{ c.new }}</b></div>{% endfor %}
     {% if o.proof == 'fail' and o.tone == 'bad' %}<div class="change bad-text">{{ o.proof_detail }}</div>{% endif %}
     {% if o.reply and o.confirm == 'waiting' %}<details class="draft"><summary>What Responder will tell {{ o.reply.to_name }}</summary>
@@ -56,7 +62,7 @@
   <td class="acts">
     {% if o.state == 'suggested' %}<button class="primary" data-post="/act/yes/{{ o.portal_ref }}">Yes, type it in</button>
       <button data-post="/act/no/{{ o.portal_ref }}">No</button>
-      <div class="sub">from {{ o.meta.sender }} &middot; <a href="/mail/message/{{ o.meta.message_id }}" target="_blank">read the email</a></div>{% endif %}
+      <div class="sub">from {{ o.meta.sender }} &middot; {% if o.source == 'phone' %}<a href="/calls/call/{{ o.meta.message_id }}" target="_blank">read what was said</a>{% else %}<a href="/mail/message/{{ o.meta.message_id }}" target="_blank">read the email</a>{% endif %}</div>{% endif %}
     {% if o.approve_token %}<a class="btn primary" href="/approve/{{ o.approve_token }}" target="_blank">Say yes or no</a>{% endif %}
     {% if o.confirm == 'waiting' and o.reply and not o.busy %}<button class="primary" data-post="/act/tellyes/{{ o.portal_ref }}">Yes, tell them</button>
       <button data-post="/act/tellno/{{ o.portal_ref }}">No</button>{% endif %}
@@ -92,6 +98,13 @@
 {% if not cards %}<div class="empty">Nothing else needs you right now.</div>{% endif %}
 </div>
 
+<div class="panel"><h2>What I have learned from you</h2>
+{% for l in lessons %}<div class="cardrow"><div class="rank">&#9733;</div><div class="body"><div class="title">{{ l.text }}</div>
+  <div class="sub">{{ l.source }} at {{ l.at|clock('%H:%M') }} &middot; used {{ l.used }} time{{ 's' if l.used != 1 }} since</div></div>
+  <div class="acts"><button class="small" data-post="/act/forget/{{ l.id }}">Forget this</button></div></div>
+{% else %}<div class="empty">Nothing yet. When you correct a detail before saying yes, I remember it and give it to the agent as a rule next time.</div>{% endfor %}
+<div class="note">This is remembering your corrections and telling the agent next time. The AI model itself is not retrained.</div></div>
+
 <div class="tiles">
   <div class="tile"><b>{{ stats.handled }}</b><span>orders done and checked</span></div>
   <div class="tile"><b>{{ stats.minutes_saved }} min</b><span>of typing saved</span><small>counting {{ stats.manual_minutes }} minutes by hand per order</small></div>
@@ -111,6 +124,7 @@
 <details class="panel"><summary>Pretend to be the customer (for the demo)</summary><div class="bar" style="margin-top:8px">
   <button data-post="/demo/new">Customer books a new job</button>
   <button data-post="/demo/email">A customer emails an order</button>
+  <button data-post="/demo/call">A customer phones in an order</button>
   <button data-post="/demo/change">Customer changes a finished job</button>
   <button data-post="/demo/fill">Customer fills in the missing pallets</button>
   <button data-post="/demo/reset" data-confirm="Put everything back to the start?">Start again</button></div>
@@ -120,7 +134,12 @@
 
 <div class="tech"><div class="techbox">
   <div class="techhead"><b>H Company agents at work</b><span class="techuse {{ 'hot' if in_use }}">{{ in_use }} of {{ limit }} sessions running</span></div>
-  <div class="technote">Every row is a real H Agents API session ({{ 'live' if mode == 'live' else 'practice mode: no sessions' }}). Each agent is its own session with its own instructions; this board passes work between them.</div>
+  <div class="technote"><b>Technical view, for the curious. You do not need this side to use the board.</b><br>Every row is a real H Agents API session ({{ 'live' if mode == 'live' else 'practice mode: no sessions' }}). Each agent is its own session with its own instructions; this board passes work between them.</div>
+  {% set shown = (sessions|selectattr('shot')|list)[:3] %}
+  {% if shown %}<div class="shots">{% for j in shown %}<a class="shotbox {{ 'live' if j.status in ('running', 'awaiting_approval') }}" href="{{ j.view_url or j.replay_url or '#' }}" target="_blank">
+    <img src="/shot/{{ j.id }}?v={{ j.shot }}" alt="The agent's browser">
+    <span><span class="role r{{ j.role }}">{{ j.role }}</span>{{ j.portal_ref or '' }} {{ 'live' if j.status in ('running', 'awaiting_approval') else 'last screen' }}</span></a>{% endfor %}</div>
+  <div class="dim" style="margin:-2px 0 8px">The agents' cloud browsers, as H's platform reports them at each step.</div>{% endif %}
   <table class="techruns"><tr><th>agent</th><th>run</th><th>order</th><th>status</th><th>steps</th><th>s</th><th></th></tr>
   {% for j in sessions %}<tr class="{{ 'live' if j.status in ('running', 'awaiting_approval') }}">
     <td><span class="role r{{ j.role }}">{{ j.role or '-' }}</span></td>
@@ -129,7 +148,8 @@
     <td>{% if j.status == 'awaiting_approval' %}<span class="st wait">waiting for human</span>{% elif j.status == 'running' %}<span class="st run">running</span>{% elif j.status == 'done' %}<span class="st ok">completed</span>{% else %}<span class="st bad">{{ j.status }}</span>{% endif %}
       {% if j.note %}<div class="dim">{{ j.note[:70] }}</div>{% endif %}{% if j.error %}<div class="dim errtxt">{{ j.error[:90] }}</div>{% endif %}</td>
     <td>{{ j.steps or '' }}</td><td>{{ j.seconds|round|int if j.seconds else (j.age if j.age is not none else '') }}</td>
-    <td>{% if j.status in ('running', 'awaiting_approval') and j.view_url %}<a href="{{ j.view_url }}" target="_blank">watch</a>{% elif j.replay_url %}<a href="{{ j.replay_url }}" target="_blank">replay</a>{% endif %}</td></tr>
+    <td>{% if j.status in ('running', 'awaiting_approval') and j.view_url %}<a href="{{ j.view_url }}" target="_blank">watch</a>{% elif j.replay_url %}<a href="{{ j.replay_url }}" target="_blank">replay</a>{% endif %}
+      {% if j.share_url %}<div><a class="dim" href="{{ j.share_url }}" target="_blank" title="The session's public record: no H sign-in needed">record</a></div>{% endif %}</td></tr>
   {% else %}<tr><td colspan="7" class="dim">No sessions yet.</td></tr>{% endfor %}</table>
   <div class="techfeedhead">Event feed (newest first): agent actions, custom tool calls, typed answers, hand-offs, human approvals</div>
   <div class="techfeed">

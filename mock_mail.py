@@ -203,6 +203,20 @@ def seed_messages():
 
 
 EXTRA = [
+    ("Harbwick Tiles", "despatch@harbwick-tiles.example", "Collection tomorrow please, PO HT-4482",
+     "Hello,\n\nWe need 9 pallets of wall tiles collected from our yard at Harbwick Tiles, Kettering on {day} at "
+     "13:15 and taken to Orlestone Bathrooms, Milton Keynes.\nOur PO is HT-4482.\n\nThank you,\n"
+     "Despatch desk, Harbwick Tiles",
+     {"is_order": True, "customer_reference": "HT-4482", "collection_site": "Harbwick Tiles, Kettering",
+      "delivery_site": "Orlestone Bathrooms, Milton Keynes", "collection_date": "{day}", "collection_time": "13:15",
+      "pallets": "9", "goods": "Wall tiles"}),
+    ("Harbwick Tiles", "despatch@harbwick-tiles.example", "One more for you, PO HT-4485",
+     "Hi Brindlecote,\n\nPlease collect 5 pallets of tile adhesive from our yard at Harbwick Tiles, Kettering on "
+     "{day} at 10:45 and deliver to Fenmoor Kitchens, Peterborough.\nPurchase order HT-4485.\n\nThanks,\n"
+     "Despatch desk, Harbwick Tiles",
+     {"is_order": True, "customer_reference": "HT-4485", "collection_site": "Harbwick Tiles, Kettering",
+      "delivery_site": "Fenmoor Kitchens, Peterborough", "collection_date": "{day}", "collection_time": "10:45",
+      "pallets": "5", "goods": "Tile adhesive"}),
     ("Harbwick Tiles", "despatch@harbwick-tiles.example", "Another one for next week, PO HT-4480",
      "Hi,\n\nCan you take 4 pallets of grout and adhesive from Harbwick Tiles, Kettering to Sele Road Trade Centre, "
      "Luton on {day}? I do not have a time from the site yet, I will let you know.\nPO number HT-4480.\n\nThanks,\n"
@@ -210,12 +224,6 @@ EXTRA = [
      {"is_order": True, "customer_reference": "HT-4480", "collection_site": "Harbwick Tiles, Kettering",
       "delivery_site": "Sele Road Trade Centre, Luton", "collection_date": "{day}", "collection_time": "",
       "pallets": "4", "goods": "Grout and adhesive"}),
-    ("Harbwick Tiles", "despatch@harbwick-tiles.example", "Urgent collection tomorrow, PO HT-4482",
-     "Hello,\n\nWe need 9 pallets of wall tiles collected from Harbwick Tiles, Kettering on {day} at 13:15 and taken "
-     "to Orlestone Bathrooms, Milton Keynes.\nOur PO is HT-4482.\n\nThank you,\nDespatch desk, Harbwick Tiles",
-     {"is_order": True, "customer_reference": "HT-4482", "collection_site": "Harbwick Tiles, Kettering",
-      "delivery_site": "Orlestone Bathrooms, Milton Keynes", "collection_date": "{day}", "collection_time": "13:15",
-      "pallets": "9", "goods": "Wall tiles"}),
 ]
 
 
@@ -227,7 +235,7 @@ def insert(c, mid, name, addr, subject, body, truth, received):
 def customer_emails_order():
     """Demo control: a customer sends another order by email."""
     n = db.one("SELECT COUNT(*) AS n FROM mail_messages")["n"]
-    name, addr, subject, body, truth = EXTRA[n % len(EXTRA)]
+    name, addr, subject, body, truth = EXTRA[(n - len(seed_messages())) % len(EXTRA)]
     day = _day(3 if not truth["collection_time"] else 1)
     truth = {k: (v.replace("{day}", day) if isinstance(v, str) else v) for k, v in truth.items()}
     mid = f"M-{1001 + n}"

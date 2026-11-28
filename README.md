@@ -1,5 +1,7 @@
 # Keyed In
 
+Repository: https://github.com/XijunZ/keyed-in
+
 **Typed in for you. Checked, too.** A dispatch desk for small hauliers: an AI agent reads the customer's order
 portal, types each order into the haulier's transport management system (TMS), proves the record was saved, and asks
 a person before changing anything already booked.
@@ -9,8 +11,8 @@ where an AI agent operates a web browser the way a person does. That matters her
 have no API (no way for other software to talk to them): the only way in is the screen.
 
 > Everything in this repository is a demo. The haulier (Brindlecote Haulage), the customers (Norvane Provisions,
-> Harbwick Tiles), the TMS (Cargowick TMS), the portal (Norvane Orders) and the orders mailbox are fictional and
-> all data is invented.
+> Harbwick Tiles), the TMS (Cargowick TMS), the portal (Norvane Orders), the orders mailbox and the phone system
+> are fictional and all data is invented, including the recorded phone call (a synthetic voice).
 
 ## What it does
 Four computer-use agents, each its own H Agents API session with its own instructions and sign-in. They never talk
@@ -24,13 +26,21 @@ person's yes before anything is carried out.
 | **Reviewer** | Read-only sign-ins. Looks first so nothing is typed twice, reads back what Logger saved, reads back what Responder sent. Our code compares what it read with the order; nothing is "done" until it matches. |
 | **Responder** | After a person's yes, tells the customer: marks the order confirmed on their page, or sends the approved email, word for word, from the mock outbox. |
 
-Three kinds of work run through the same four agents: a new order on the customer's website, a changed order,
-and an order that arrives by email. The board shows this in plain words on the left (what is happening now, the
+Four kinds of work run through the same four agents: a new order on the customer's website, a changed order,
+an order that arrives by email, and an order taken over the phone. For the phone, a short recorded call is turned
+into text by **ElevenLabs speech-to-text**, shown on a mock phone-system page, and read there on screen by Checker
+(the recording itself is an invented call made with ElevenLabs text-to-speech). The board shows this in plain words on the left (what is happening now, the
 four agents as lanes, each order's status, what needs a person) and, on the right, a deliberately technical log
 of the real H sessions: agent, model, steps, every action, custom tool calls, typed answers, hand-offs and human
 approvals.
 
-Only the agents are real. The customer's website, the transport system and the mailbox are simple mock pages.
+**It learns from your corrections.** Correct a detail of an emailed order before saying yes, and the board
+remembers it as a plain rule for that customer, gives it to Checker on later runs, and checks it was applied.
+The rules are listed on the board and can be forgotten with one press. This is remembering corrections; the AI
+model is not retrained.
+
+Only the agents are real (plus the one speech-to-text call). The customer's website, the transport system, the
+mailbox and the phone system are simple mock pages.
 
 Design notes: [docs/spec.md](docs/spec.md). Honest state of the build: [docs/STATUS.md](docs/STATUS.md).
 
@@ -64,8 +74,12 @@ The agent's browser runs in H's cloud and cannot open `localhost`, so the two mo
 5. Press **Look for new orders and do them**. Watch the lanes and the right-hand log; answer the yes/no requests
    that appear at the top of the order list. Every run has a "watch" link while it is going and a "replay" after.
 
-What the public address serves: only the three mock sites (`/tms`, `/portal`, `/mail`), the phone yes/no links
+What the public address serves: only the four mock sites (`/tms`, `/portal`, `/mail`, `/calls`), the phone yes/no links
 (`/approve/<link>`, `/reply/<link>`) and the style sheet. The desk and its buttons answer on this computer only.
+
+For the phone call with real speech-to-text, also set `ELEVENLABS_API_KEY` in `.env` (without it the call's
+written record is a labelled stand-in). `scripts/make_call_audio.py` re-makes the recorded call.
+The whole demo hands-free, for rehearsal: `.venv/bin/python scripts/demo_run.py` (about 14 minutes, uses credits).
 
 One run from the command line, with timings: `.venv/bin/python scripts/live_check.py monitor`
 (or `enter NV-70418`, `prove NV-70418`, `amend NV-70418`).
@@ -77,9 +91,9 @@ Stop any stray agent sessions: `.venv/bin/python scripts/live_check.py cancel`.
 | `app.py` | The board, the phone-sized yes/no pages and the demo controls |
 | `engine.py` | The four agents: their instructions, the hand-offs, the checks in code, the yes gates, the numbers |
 | `board.py` | Task board: cards, history, suggestions from the agent, auto-rank and re-rank |
-| `mock_tms.py`, `mock_portal.py`, `mock_mail.py` | The three fictional websites the agent operates: transport system, customer order page, shared orders mailbox |
+| `mock_tms.py`, `mock_portal.py`, `mock_mail.py`, `mock_calls.py` | The four fictional websites the agents operate: transport system, customer order page, shared orders mailbox, phone system |
 | `db.py`, `config.py` | One small SQLite file for all state; names and settings |
-| `tests/test_local.py` | 107 local checks, no agent needed |
+| `tests/test_local.py` | 128 local checks, no agent needed |
 
 ## Safety by design
 - **A person's yes before anything is carried out**: before a booked order is changed, before an emailed order is

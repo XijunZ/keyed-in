@@ -10,6 +10,7 @@ import board
 import config
 import db
 import engine
+import mock_calls
 import mock_mail
 import mock_portal
 import mock_tms
@@ -24,12 +25,12 @@ STATE_LABELS = {
     "amend_failed": PERSON, "change_detected": ("The customer changed this order", "warn"),
     "amending": ("Working on the change", "busy"), "change_denied": ("You said no to the change", "muted"),
 }
-TECH_LABELS = {"monitor": "read customer portal", "mail": "read orders mailbox", "check": "look first (read-only)",
+TECH_LABELS = {"monitor": "read customer portal", "mail": "read orders mailbox", "calls": "read phone-call record", "check": "look first (read-only)",
                "enter": "type order into TMS", "prove": "read back and compare", "amend": "change order (approval tool)",
                "confirm": "confirm on customer portal", "reply": "send approved email",
                "review": "read sent email back"}
 ROLES = ["Checker", "Logger", "Reviewer", "Responder"]
-KIND_LABELS = {"mail": "Read the orders mailbox", "monitor": "Read the customer page", "check": "Look first (no duplicates)", "enter": "Type the order in",
+KIND_LABELS = {"calls": "Read the phone call", "mail": "Read the orders mailbox", "monitor": "Read the customer page", "check": "Look first (no duplicates)", "enter": "Type the order in",
                "prove": "Check it saved", "amend": "Change the order", "confirm": "Tell the customer",
                "reply": "Send the approved email", "review": "Read the sent email back"}
 
@@ -42,6 +43,7 @@ def create_app():
     app.register_blueprint(mock_tms.bp)
     app.register_blueprint(mock_portal.bp)
     app.register_blueprint(mock_mail.bp)
+    app.register_blueprint(mock_calls.bp)
     engine.bind(app)
 
     @app.template_filter("clock")
@@ -66,7 +68,7 @@ def create_app():
         if public and not request.path.startswith(config.PUBLIC_PATHS):
             abort(404)
         # The mock sites have their own sign-ins and approval links carry their own secret: no desk passcode there.
-        open_paths = ("/tms", "/portal", "/mail", "/approve/", "/reply/", "/static/", "/healthz", "/desk-login",
+        open_paths = ("/tms", "/portal", "/mail", "/calls", "/approve/", "/reply/", "/static/", "/healthz", "/desk-login",
                       "/favicon.ico")
         if not public or not config.DESK_PASSCODE or request.path.startswith(open_paths) or session.get("desk_ok"):
             return None
@@ -98,6 +100,8 @@ def create_app():
             o["pending"] = json.loads(o["pending_json"] or "null")
             o["changes"] = engine.diff(o["data"], o["pending"]) if o["pending"] else []
             o["label"], o["tone"] = STATE_LABELS.get(o["state"], (o["state"], "muted"))
+            if o["state"] == "suggested" and o.get("source") == "phone":
+                o["label"] = "Taken from a phone call. Shall I type it in?"
             o["busy"] = engine.busy(o["portal_ref"])
             last = db.one("SELECT replay_url FROM jobs WHERE portal_ref=? AND replay_url!='' ORDER BY id DESC",
                           (o["portal_ref"],))
@@ -139,6 +143,7 @@ def create_app():
                                          (role, engine.mode()))["n"]})
         sessions = db.q("SELECT * FROM jobs WHERE kind!='hold' ORDER BY id DESC LIMIT 9")
         for j in sessions:
+            j["shot"] = abs(hash(j.get("shot_url") or "")) % 100000 if j.get("shot_url") else None
             j["tech"] = TECH_LABELS.get(j["kind"], j["kind"])
             j["age"] = int(now - j["started"]) if j["started"] and j["status"] in ("running", "awaiting_approval") else None
         feed = db.q("SELECT l.at, l.kind, l.text, j.role, j.portal_ref, j.session_id, j.kind AS jkind FROM agent_log l "
@@ -154,6 +159,8 @@ def create_app():
                     history=board.history(8), active=active, says=says, watch=watch, mode=engine.mode(),
                     watching=engine.watch_state(), lanes=lanes, sessions=sessions, feed=feed,
                     pending_replies=pending_replies, in_use=len(active), limit=config.MAX_PARALLEL_RUNS,
+                    lessons=engine.lessons(), fields=[(k, engine.PLAIN.get(engine.LABELS[k], engine.LABELS[k]))
+                                                      for k in engine.ORDER_FIELDS],
                     live_ready=engine.live_ready(), cfg=config, now=time.time(),
                     pending_approvals=db.q("SELECT * FROM approvals WHERE status='pending'"))
 
@@ -172,7 +179,15 @@ def create_app():
         if what == "monitor":
             engine.spawn(engine.look)
         elif what in ("yes", "no") and ref:
-            engine.answer_email_order(ref, what == "yes")
+            # details the person corrected before saying yes arrive as form fields; each becomes a lesson
+            changes = {k: request.form.get(k, "") for k in engine.ORDER_FIELDS if request.form.get(k)}
+            if not engine.answer_email_order(ref, what == "yes", changes):
+                return "I could not use that. Check that no detail is left empty.", 409
+        elif what == "forget" and ref:
+            engine.forget_lesson(int(ref))
+        elif what == "tellall":
+            for r in db.q("SELECT token FROM replies WHERE status='proposed' ORDER BY id"):
+                engine.answer_reply(r["token"], True)
         elif what in ("tellyes", "tellno") and ref:
             r = db.one("SELECT token FROM replies WHERE portal_ref=? AND status='proposed' ORDER BY id DESC", (ref,))
             if r:
@@ -233,6 +248,12 @@ def create_app():
             mock_portal.customer_books_new()
         elif what == "email":
             mock_mail.customer_emails_order()
+        elif what == "call":
+            # the recorded call is turned into text (ElevenLabs when a key is set), then Checker goes to read it
+            cid, how = mock_calls.customer_phones()
+            engine.log(None, "handoff", f"phone system -> board: new call {cid}; written record made by "
+                                        f"{'ElevenLabs speech-to-text' if how == 'elevenlabs' else 'a stand-in (no key set)'}")
+            engine.spawn(engine.read_calls)
         elif what == "change":
             target = db.one("SELECT portal_ref, data_json FROM orders WHERE state='proved' AND source='portal' "
                             "ORDER BY updated DESC")
@@ -268,6 +289,33 @@ def create_app():
         a["changes"] = json.loads(a["changes_json"] or "[]")
         o = engine.order(a["portal_ref"])
         return render_template("approve.html", a=a, o=o, cfg=config)
+
+    shots = {}
+
+    @app.route("/shot/<int:job_id>")
+    def shot(job_id):
+        """The latest picture of one agent's cloud browser, fetched from H with our key and passed on. Only the
+        board on this computer can ask for it (the public address does not serve this path)."""
+        import os
+
+        import httpx
+        j = db.one("SELECT shot_url FROM jobs WHERE id=?", (job_id,))
+        url = (j or {}).get("shot_url") or ""
+        if not url.startswith(config.H_API_BASE + "/"):
+            abort(404)
+        if url not in shots:
+            try:
+                r = httpx.get(url, headers={"Authorization": f"Bearer {os.environ['HAI_API_KEY']}"},
+                              follow_redirects=True, timeout=20)
+                if r.status_code != 200 or not r.headers.get("content-type", "").startswith("image/"):
+                    abort(404)
+            except httpx.HTTPError:
+                abort(404)
+            if len(shots) > 40:
+                shots.pop(next(iter(shots)))
+            shots[url] = (r.content, r.headers["content-type"])
+        body, kind = shots[url]
+        return app.response_class(body, mimetype=kind, headers={"Cache-Control": "private, max-age=3600"})
 
     @app.route("/reply/<token>", methods=["GET", "POST"])
     def reply(token):
