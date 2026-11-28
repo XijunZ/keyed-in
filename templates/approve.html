@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Say yes or no - {{ cfg.PRODUCT_NAME }}</title><link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}"><link rel="stylesheet" href="{{ url_for('static', filename='tokens.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='desk.css') }}"></head>
+<body><div class="phone">
+<img src="{{ url_for('static', filename='logo.svg') }}" alt="{{ cfg.PRODUCT_NAME }}" height="38" style="display:block;margin-bottom:6px">
+<div class="sub">{{ cfg.HAULIER_NAME }}</div>
+<h1>Your customer changed an order. OK to change it?</h1>
+<div class="sub">{{ cfg.SHIPPER_NAME }} changed order <b>{{ a.portal_ref }}</b> after you had booked it.</div>
+<div class="box">
+{% for c in a.changes %}<div class="row"><span>{{ {'Collection time': 'Pick-up time', 'Collection date': 'Pick-up date', 'Collection site': 'Pick-up place', 'Delivery site': 'Delivery place', 'Pallets': 'Number of pallets'}.get(c.field, c.field) }}</span><span><span class="was">{{ c.old or 'blank' }}</span> &rarr; <span class="now">{{ c.new }}</span></span></div>{% endfor %}
+</div>
+{% if o %}<div class="box sub"><div class="row"><span>The job</span><span>{{ o.data.collection_site }} &rarr; {{ o.data.delivery_site }}</span></div>
+<div class="row"><span>Booked pick-up</span><span>{{ o.data.collection_date }} at {{ o.data.collection_time }}</span></div>
+<div class="row"><span>Pallets</span><span>{{ o.data.pallets }}</span></div>
+<div class="row"><span>In your transport system as</span><span>{{ a.tms_ref }}</span></div></div>{% endif %}
+{% if a.status == 'pending' %}
+<form method="post"><button class="big yes" name="decision" value="approve">&#10003; Yes, change it</button>
+<button class="big no" name="decision" value="deny">&#10007; No, leave it as it is</button></form>
+<div class="sub">I am waiting for you and have changed nothing. If you say yes, I make this one change in your transport system and then check it. If you say no, nothing changes.</div>
+{% elif a.status == 'approved' %}<div class="done good">&#10003; You said yes. I am making the change now, then I will check it.</div>
+{% elif a.status == 'denied' %}<div class="done bad">&#10007; You said no. Nothing was changed.</div>
+{% else %}<div class="done muted">Nobody answered in time. Nothing was changed.</div>{% endif %}
+{% if a.summary %}<details style="margin-top:14px"><summary>What the agent wrote</summary><div class="sub">"{{ a.summary }}"</div></details>{% endif %}
+<p class="sub" style="margin-top:18px">The work on screen is done by an H Company agent. Demo with invented data.</p>
+</div></body></html>

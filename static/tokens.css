@@ -1,0 +1,18 @@
+/* Keyed In design tokens. Colours follow the Okabe-Ito colour-blind-safe set. */
+@import url("https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap");
+:root {
+  --tb-primary: #0B2545;      /* deep navy: headings, header bar, buttons */
+  --tb-accent: #E69F00;       /* amber: highlights, "new/changed" badges; use as fill with navy text */
+  --tb-accent-text: #8A5A00;  /* darker amber for text on light background (7:1) */
+  --tb-bg: #F7F5EF;           /* warm off-white page background */
+  --tb-surface: #FFFFFF;
+  --tb-ink: #0B2545;
+  --tb-muted: #4A5A70;
+  --tb-border: #D5D9E0;
+  --tb-ok: #009E73;           /* bluish green: saved / proved (always pair with a tick icon) */
+  --tb-warn: #D55E00;         /* vermillion: needs approval (always pair with an icon) */
+  --tb-info: #0072B2;         /* blue: neutral info */
+  --tb-font: "Atkinson Hyperlegible", "Trebuchet MS", Verdana, system-ui, sans-serif;
+  --tb-radius: 10px;
+}
+body { background: var(--tb-bg); color: var(--tb-ink); font-family: var(--tb-font); }

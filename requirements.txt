@@ -1,0 +1,4 @@
+hai-agents==1.7.1
+flask>=3.0
+pydantic>=2.0
+python-dotenv>=1.0

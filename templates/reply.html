@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Say yes or no - {{ cfg.PRODUCT_NAME }}</title><link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}"><link rel="stylesheet" href="{{ url_for('static', filename='tokens.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='desk.css') }}"></head>
+<body><div class="phone">
+<img src="{{ url_for('static', filename='logo.svg') }}" alt="{{ cfg.PRODUCT_NAME }}" height="38" style="display:block;margin-bottom:6px">
+<div class="sub">{{ cfg.HAULIER_NAME }}</div>
+<h1>Shall I tell {{ r.to_name }}?</h1>
+<div class="sub">Order <b>{{ r.portal_ref }}</b> is in your transport system as <b>{{ r.tms_ref }}</b> and has been checked.</div>
+<div class="box">
+{% if r.kind == 'email' %}<div class="row"><span>To</span><span>{{ r.to_addr }}</span></div>
+<div class="row"><span>Subject</span><span>{{ r.subject }}</span></div>
+<div style="padding-top:10px;line-height:1.5">{{ r.body }}</div>
+{% else %}<div style="line-height:1.5">{{ r.body }}</div>{% endif %}
+</div>
+{% if o %}<div class="box sub"><div class="row"><span>The job</span><span>{{ o.data.collection_site }} &rarr; {{ o.data.delivery_site }}</span></div>
+<div class="row"><span>Pick-up</span><span>{{ o.data.collection_date }} at {{ o.data.collection_time }}</span></div>
+<div class="row"><span>Pallets</span><span>{{ o.data.pallets }}</span></div></div>{% endif %}
+{% if r.status == 'proposed' %}
+<form method="post"><button class="big yes" name="decision" value="yes">&#10003; Yes, tell them</button>
+<button class="big no" name="decision" value="no">&#10007; No, do not tell them</button></form>
+<div class="sub">Nothing has been sent. If you say yes, the Responder agent {{ 'sends exactly this email' if r.kind == 'email' else "marks the order confirmed on the customer's page" }}. If you say no, the customer hears nothing from me.</div>
+{% elif r.status in ('approved', 'sending') %}<div class="done good">&#10003; You said yes. Responder is telling them now.</div>
+{% elif r.status in ('sent', 'reviewed') %}<div class="done good">&#10003; Done. {{ r.to_name }} has been told.</div>
+{% elif r.status == 'refused' %}<div class="done bad">&#10007; You said no. Nothing was sent.</div>
+{% else %}<div class="done muted">This request is closed. Nothing more to do here.</div>{% endif %}
+<p class="sub" style="margin-top:18px">The work on screen is done by an H Company agent. Demo with invented data.</p>
+</div></body></html>
