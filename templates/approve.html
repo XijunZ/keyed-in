@@ -4,7 +4,7 @@
 <body><div class="phone">
 <img src="{{ url_for('static', filename='logo.svg') }}" alt="{{ cfg.PRODUCT_NAME }}" height="38" style="display:block;margin-bottom:6px">
 <div class="sub">{{ cfg.HAULIER_NAME }}</div>
-<h1>Your customer changed an order. OK to change it?</h1>
+<h1>Your customer changed an order. {{ 'About to change it' if (a.status == 'pending' and left is not none) else 'OK to change it?' }}</h1>
 <div class="sub">{{ cfg.SHIPPER_NAME }} changed order <b>{{ a.portal_ref }}</b> after you had booked it.</div>
 <div class="box">
 {% for c in a.changes %}<div class="row"><span>{{ {'Collection time': 'Pick-up time', 'Collection date': 'Pick-up date', 'Collection site': 'Pick-up place', 'Delivery site': 'Delivery place', 'Pallets': 'Number of pallets'}.get(c.field, c.field) }}</span><span><span class="was">{{ c.old or 'blank' }}</span> &rarr; <span class="now">{{ c.new }}</span></span></div>{% endfor %}
@@ -13,11 +13,12 @@
 <div class="row"><span>Booked pick-up</span><span>{{ o.data.collection_date }} at {{ o.data.collection_time }}</span></div>
 <div class="row"><span>Pallets</span><span>{{ o.data.pallets }}</span></div>
 <div class="row"><span>In your transport system as</span><span>{{ a.tms_ref }}</span></div></div>{% endif %}
-{% if a.status == 'pending' %}
+{% if a.status == 'pending' and left is not none %}{% set what = 'Logger will make this change' %}{% include 'countdown.html' %}
+{% elif a.status == 'pending' %}{% if stopped %}<div class="box sub" style="border-color:var(--accent)">You stopped it. It now waits for your yes or no.</div>{% endif %}
 <form method="post"><button class="big yes" name="decision" value="approve">&#10003; Yes, change it</button>
 <button class="big no" name="decision" value="deny">&#10007; No, leave it as it is</button></form>
 <div class="sub">Logger is waiting for you and has changed nothing. If you say yes, Logger makes this one change in your transport system, Reviewer checks it, and Responder tells your customer it is done. If you say no, nothing changes.</div>
-{% elif a.status == 'approved' %}<div class="done good">&#10003; You said yes. Logger is making the change now; Reviewer will check it and Responder will tell your customer.</div>
+{% elif a.status == 'approved' %}<div class="done good">&#10003; {{ 'Nobody stopped it' if fired else 'You said yes' }}. Logger is making the change now; Reviewer will check it and Responder will tell your customer.</div>
 {% elif a.status == 'denied' %}<div class="done bad">&#10007; You said no. Nothing was changed.</div>
 {% else %}<div class="done muted">Nobody answered in time. Nothing was changed.</div>{% endif %}
 {% if a.summary %}<details style="margin-top:14px"><summary>What the agent wrote</summary><div class="sub">"{{ a.summary }}"</div></details>{% endif %}

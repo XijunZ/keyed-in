@@ -73,13 +73,16 @@ CREATE TABLE IF NOT EXISTS replies (
 CREATE TABLE IF NOT EXISTS lessons (
   id INTEGER PRIMARY KEY AUTOINCREMENT, at REAL, customer TEXT, agent TEXT, field TEXT, old TEXT, new TEXT,
   text TEXT, source TEXT, used INTEGER DEFAULT 0, active INTEGER DEFAULT 1);
+-- Desk: countdowns in "work on your own" mode. A step goes ahead when its countdown ends, unless a person stops it.
+CREATE TABLE IF NOT EXISTS timers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, key TEXT UNIQUE, label TEXT, due REAL, state TEXT, created REAL);
 -- Mock orders mailbox: messages sent from it
 CREATE TABLE IF NOT EXISTS mail_sent (id TEXT PRIMARY KEY, to_addr TEXT, subject TEXT, body TEXT, sent REAL,
   sent_by TEXT);
 """
 
 TABLES = ["tms_orders", "tms_audit", "portal_orders", "mail_messages", "calls", "orders", "jobs", "approvals", "cards", "events",
-          "connectors", "corrections", "meta", "narration", "agent_log", "replies", "mail_sent", "lessons"]
+          "connectors", "corrections", "meta", "narration", "agent_log", "replies", "mail_sent", "lessons", "timers"]
 
 
 @contextmanager

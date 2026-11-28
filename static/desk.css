@@ -138,3 +138,22 @@ border-radius:12px;padding:12px 16px;margin-bottom:14px;font-size:17px;box-shado
 .askmode button{margin:0 2px}.askmode button.on{background:var(--brand);color:#fff;border-color:var(--brand);font-weight:700}
 .askmode .sub{margin-left:8px}
 .orders .badge{white-space:normal;display:inline-block;line-height:1.25}
+
+/* work on your own: countdown cards with a Stop button; and the settings page */
+.topbars{position:sticky;top:0;z-index:20}.topbars .waitbar{position:static}
+.waitbar.auto{margin-bottom:8px}
+.countcards{display:flex;flex-wrap:wrap;gap:10px;width:100%}
+.countcard{display:flex;align-items:center;gap:12px;flex:1;min-width:340px;background:#fff;color:var(--brand);border-radius:12px;
+padding:8px 10px 8px 14px;font-size:17px;font-weight:700}.countcard .counttext{flex:1}
+.countnum{display:inline-block;min-width:48px;text-align:center;font-size:34px;line-height:1;font-weight:800;color:var(--warn);font-variant-numeric:tabular-nums}
+.stopbtn{background:var(--bad);border-color:var(--bad);color:#fff;font-weight:800;font-size:18px;padding:10px 22px;border-radius:10px}
+.stopbtn:hover{background:#8a3c00}.orders .acts .stopbtn{font-size:13px;padding:5px 11px;border-radius:7px}
+.askswitch{float:right}.askmode{overflow:hidden;line-height:2}
+.phone .countbox{text-align:center;border:2px solid var(--accent)}.phone .counthead{font-size:17px;font-weight:700}
+.countnum.big{font-size:72px;margin:8px 0}.phone .stop{background:var(--bad);border-color:var(--bad);color:#fff}
+.settings{max-width:860px}.settings .lead{font-size:17px;margin:4px 0 14px}
+.twoway{display:flex;gap:12px;flex-wrap:wrap}.way{flex:1;min-width:260px;text-align:left;padding:16px 18px;border-radius:12px;border:2px solid var(--line);
+background:#fff;font-size:15px}.way b{display:block;font-size:20px;margin-bottom:4px}.way span{color:var(--muted)}
+.way.on,.way.on:hover{border-color:var(--brand);background:var(--brand);color:#fff}.way.on span{color:#dbe6f0}
+.setrow{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}.setrow:last-child{border:0}
+.setwhat{flex:1;min-width:240px;font-size:16px}.setrow button.on,.setrow button.on:hover{background:var(--brand);color:#fff;border-color:var(--brand);font-weight:700}

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Settings - {{ cfg.PRODUCT_NAME }}</title><link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}"><link rel="stylesheet" href="{{ url_for('static', filename='tokens.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='desk.css') }}"></head>
+<body>
+<header><img src="{{ url_for('static', filename='logo-reversed.svg') }}" alt="{{ cfg.PRODUCT_NAME }}" height="40" style="display:block"><span class="tag">Settings &middot; {{ cfg.HAULIER_NAME }} (fictional)</span>
+<a class="btn" href="/">&larr; Back to the board</a></header>
+<main class="settings">
+<div class="panel"><h2>Who decides?</h2>
+<p class="lead">The agents can wait for your yes every time. Or they can work on their own and give you {{ seconds }} seconds to stop each step.</p>
+<form method="post" class="twoway">
+<button name="all" value="ask" class="way {{ 'on' if mode_name == 'ask' }}"><b>{{ '&#10003; '|safe if mode_name == 'ask' }}Ask me every time</b><span>Nothing is typed, changed or sent until you say yes.</span></button>
+<button name="all" value="auto" class="way {{ 'on' if mode_name == 'auto' }}"><b>{{ '&#10003; '|safe if mode_name == 'auto' }}Work on your own</b><span>Each step shows a {{ seconds }}-second countdown with a Stop button. If nobody stops it, it goes ahead.</span></button>
+</form>
+{% if mode_name == 'mixed' %}<p class="sub">Right now it is a mix: each line below shows what you chose for it.</p>{% endif %}
+</div>
+{% for group, why, rows in groups %}<div class="panel"><h2>{{ group }}</h2><p class="sub">{{ why }} They carry consequences, so each one asks you unless you choose otherwise.</p>
+{% for kind, label in rows %}<form method="post" class="setrow"><span class="setwhat">{{ label }}</span>
+<button name="set" value="{{ kind }}:ask" class="{{ 'on' if policy[kind] == 'ask' }}">Ask me</button>
+<button name="set" value="{{ kind }}:auto" class="{{ 'on' if policy[kind] == 'auto' }}">Go ahead after {{ seconds }} seconds</button></form>{% endfor %}
+{% if not rows %}<div class="setrow"><span class="setwhat">Send a message to your planners or drivers</span><span class="badge muted">Planned, not built yet. It will ask you first.</span></div>{% endif %}
+</div>{% endfor %}
+<div class="panel"><h2>Never needs a yes</h2><p class="sub">Looking and checking change nothing, so the agents always do them.</p>
+<div class="setrow"><span class="setwhat">Looking: Checker reads your customer's order page, the orders mailbox and the phone calls</span><span class="badge good">&#10003; Always allowed</span></div>
+<div class="setrow"><span class="setwhat">Checking: Reviewer reads back what was typed or sent, with a sign-in that cannot change anything</span><span class="badge good">&#10003; Always allowed</span></div>
+</div>
+<p class="note">How the wait is kept: this program holds each step itself. An agent is not started, or is not handed the one-time code it needs, until you say yes or the countdown ends. Nothing relies on the agent agreeing to wait.</p>
+</main></body></html>

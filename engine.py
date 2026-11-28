@@ -85,8 +85,12 @@ class MailMessage(BaseModel):
 
 
 class MailAnswer(BaseModel):
-    # Defaults on purpose: with no unread emails the platform has returned the answer without the empty list
-    # (seen live), which must count as "nothing new", not as a failed run.
+    # Seen live today, all after 14:00: the form H makes from the agent's written answer can arrive empty (three
+    # times, with the list optional) or filled with an invented item (once, with the list required), although the
+    # agent had opened and read the emails. So the form alone is never trusted: _whole_reading compares it with
+    # the agent's own written answer and with the emails the agent opened, recovers what it can from the written
+    # answer, and puts anything else in front of a person. The list is optional so that an empty mailbox
+    # reported without its empty list is simply "nothing new".
     unread_count: int = 0
     messages: List[MailMessage] = []
 
@@ -106,7 +110,11 @@ class CallItem(BaseModel):
 
 class CallsAnswer(BaseModel):
     new_count: int = 0
-    calls: List[CallItem] = []
+    calls: List[CallItem] = []  # optional, for the same reason as the list in MailAnswer
+
+
+MAIL_KEYS = list(MailMessage.model_fields)
+CALL_KEYS = list(CallItem.model_fields)
 
 
 class ConfirmAnswer(BaseModel):
@@ -204,6 +212,8 @@ class RunResult:
     def __init__(self, ok, answer=None, session_id="", replay_url="", outcome="", error="", steps=0):
         self.ok, self.answer, self.session_id, self.replay_url = ok, answer or {}, session_id, replay_url
         self.outcome, self.error, self.steps = outcome, error, steps
+        self.text = ""      # what the agent itself wrote as its answer, before it was turned into the form asked for
+        self.clicked = ""   # the agent's own descriptions of what it clicked ("Open M-1001 link ..."), joined
 
 
 class LiveRunner:
@@ -279,15 +289,121 @@ class LiveRunner:
             replay = view_url or public
             _save_trace(session_id, res, events)
         if res is None:
-            return RunResult(False, error=error, session_id=session_id, replay_url=replay or view_url,
-                             steps=_count_steps(events))
+            out = RunResult(False, error=error, session_id=session_id, replay_url=replay or view_url,
+                            steps=_count_steps(events))
+            out.text, out.clicked = _answer_text(events), _clicked(events)
+            return out
         answer = res.answer
         if hasattr(answer, "model_dump"):
             answer = answer.model_dump()
         ok = status in ("completed", "idle") and isinstance(answer, dict)
-        return RunResult(ok, answer if isinstance(answer, dict) else {"raw": str(answer)[:400]}, res.id, replay,
-                         res.outcome or "", (res.error or res.error_code or status) if not ok else "",
-                         _count_steps(events))
+        out = RunResult(ok, answer if isinstance(answer, dict) else {"raw": str(answer)[:400]}, res.id, replay,
+                        res.outcome or "", (res.error or res.error_code or status) if not ok else "",
+                        _count_steps(events))
+        out.text, out.clicked = _answer_text(events), _clicked(events)
+        return out
+
+
+def _clicked(events):
+    """The agent's own words for each thing it clicked, such as 'Open M-1001 link for Harbwick Tiles message'."""
+    seen = []
+    for ev in events:
+        for req in _reqs(ev):
+            name = req.get("tool_name", "") if isinstance(req, dict) else getattr(req, "tool_name", "")
+            args = (req.get("args") if isinstance(req, dict) else getattr(req, "args", None)) or {}
+            if "click" in (name or "").lower() and isinstance(args, dict) and args.get("element"):
+                seen.append(str(args["element"]))
+    return " | ".join(seen)
+
+
+def _answer_text(events):
+    """What the agent itself wrote as its final answer. H turns that text into the form we asked for; seen live,
+    that step can drop everything and hand back an empty form. Keeping the text lets the board notice."""
+    text = ""
+    for ev in events:
+        for req in _reqs(ev):
+            name = req.get("tool_name", "") if isinstance(req, dict) else getattr(req, "tool_name", "")
+            args = (req.get("args") if isinstance(req, dict) else getattr(req, "args", None)) or {}
+            if (name or "").lower() == "answer" and isinstance(args, dict) and args.get("content"):
+                text = str(args["content"])
+    return text
+
+
+NOT_GIVEN = ("", "none", "n/a", "na", "null", "empty", "(empty)", "not given", "(not given)", "empty string", "-")
+
+
+def _from_text(text, id_key, id_pattern, keys):
+    """Read the agent's own written answer line by line ('name: value' or 'name = value'). An id starts a new item,
+    whether it is on its own line ('message_id: M-1001') or in a heading ('Message M-1003:', seen live).
+    Only items with a well-formed id are kept, and only if the answer says in so many words whether the item is
+    an order: a sentence that merely mentions an id is not a reading."""
+    items, cur, said = [], None, {}
+    for line in str(text or "").splitlines():
+        m = re.match(r"^[\s\-\*\u2022\d\.\)]*\**\s*([A-Za-z_ ]+?)\s*\**\s*[:=]\s*(.*)$", line)
+        if not m:
+            named = re.search(r"\b" + id_pattern + r"\b", line)
+            if named and len(line.strip()) < 60:
+                cur = {k: "" for k in keys}
+                cur[id_key] = named.group(0)
+                items.append(cur)
+            continue
+        key = m.group(1).strip().lower().replace(" ", "_")
+        value = m.group(2).strip().strip("*`").strip().strip("\"'").strip()
+        if value.lower() in NOT_GIVEN:
+            value = ""
+        if key == id_key:
+            if cur is not None and cur[id_key] == value and not said.get(id(cur)):
+                continue                # the heading already started this item
+            cur = {k: "" for k in keys}
+            cur[id_key] = value
+            items.append(cur)
+        elif cur is not None and key in keys:
+            cur[key] = value
+            said.setdefault(id(cur), set()).add(key)
+    kept = []
+    for item in items:
+        if not re.fullmatch(id_pattern, item.get(id_key, "")):
+            continue
+        if "is_order" in keys:
+            if "is_order" not in said.get(id(item), ()):
+                continue                # it never said whether this is an order: not a reading we can use
+            item["is_order"] = str(item["is_order"]).lower() in ("true", "yes", "y", "1")
+        kept.append(item)
+    return kept
+
+
+def _nothing_new(res, id_pattern):
+    """A run whose answer did not fit the form only because the empty list was left out: the agent's own written
+    answer names no item and says the count is 0. That is "nothing new", not a failed reading."""
+    text = res.text or ""
+    return "alidation" in (res.error or "") and not re.search(id_pattern, text) and \
+        re.search(r"(?i)\b(unread|new)[_ ]count\W{0,4}0\b", text) is not None
+
+
+def _whole_reading(job_id, res, list_key, id_key, id_pattern, keys, what, link):
+    """The items a reading run reported. If the agent's own written answer names items that did not arrive in the
+    form (the form came back empty or short), the board reads the written answer itself, says so in the log, and
+    puts anything it still cannot read in front of a person. A reading is never quietly taken as 'nothing new'."""
+    items = [dict(i) for i in (res.answer.get(list_key) or [])] if isinstance(res.answer, dict) else []
+    items = [i for i in items if re.fullmatch(id_pattern, " ".join(str(i.get(id_key, "")).split()))]
+    got = {" ".join(str(i.get(id_key, "")).split()) for i in items}
+    named = set(re.findall(r"\b" + id_pattern + r"\b", (res.text or "") + " " + (getattr(res, "clicked", "") or "")))
+    if not (named - got):
+        return items
+    back = [i for i in _from_text(res.text, id_key, id_pattern, keys) if i[id_key] not in got]
+    items += back
+    lost = sorted(named - got - {i[id_key] for i in back})
+    log(job_id, "error", f"ANSWER DID NOT FIT THE FORM: the agent opened or wrote about {len(named)} {what}(s) but "
+                         f"{len(got)} arrived. The board read the agent's own written answer instead: "
+                         f"{len(back)} recovered" + (f", {len(lost)} could not be read" if lost else ""))
+    if lost:
+        board.propose("reading_lost", ",".join(lost), res.session_id or str(job_id),
+                      f"Look at {what} {', '.join(lost)} yourself: Checker opened it but did not report what it was",
+                      notes="It may not be an order at all. It is now marked as read, so Checker will not open it "
+                            "again by itself.",
+                      area="Exceptions", importance=2, link=link,
+                      why="A reading that did not arrive must never be taken as 'nothing new'.")
+    return items
 
 
 def _reqs(ev):
@@ -798,6 +914,7 @@ def recover_after_restart():
     db.run("DELETE FROM jobs WHERE kind='hold'")
     db.run("UPDATE approvals SET status='expired', decided=? WHERE status='pending'", (time.time(),))
     db.set_meta("watch", "0")   # never start paid runs by itself after a restart: the person switches it on again
+    db.run("UPDATE timers SET state='stopped' WHERE state='counting'")   # nor let an old countdown go ahead
     for state, back in TRANSIENT.items():
         db.run("UPDATE orders SET state=?, updated=? WHERE state=?", (back, time.time(), state))
 
@@ -905,8 +1022,10 @@ def monitor():
                          f"{new} new, {changed} changed")
     asking = db.one("SELECT COUNT(*) AS n FROM orders WHERE state='suggested' AND source='portal'")["n"]
     if new and asking:
-        say(None, f"Checker found {asking} new order{'s' if asking != 1 else ''} on the customer's website. "
-                  f"Shall I type {'them' if asking != 1 else 'it'} in? Logger is waiting for your yes.", "Checker")
+        them = "them" if asking != 1 else "it"
+        say(None, f"Checker found {asking} new order{'s' if asking != 1 else ''} on the customer's website. " +
+            (f"Logger types {them} in when the countdown ends, unless you stop it." if decision("type_web") == "auto"
+             else f"Shall I type {them} in? Logger is waiting for your yes."), "Checker")
     return True
 
 
@@ -1001,12 +1120,15 @@ def read_mail():
         log(job_id, "lesson", f"lesson given to Checker in its instructions for this run: {r['text']}")
     res, started = _run(job_id, {"kind": "mail", "sim_steps": 8}, p_mail(), base_url() + "/mail/login", MailAnswer,
                         agent=config.AGENT_READ)
-    if not res.ok:
+    messages = _whole_reading(job_id, res, "messages", "message_id", r"M-\d+", MAIL_KEYS, "email", "/mail/inbox")
+    if not res.ok and not messages and _nothing_new(res, r"M-\d+"):
+        res.ok, res.error = True, ""
+    if not res.ok and not messages:
         _finish(job_id, res, started, "Could not read the mailbox")
         say(job_id, "Checker could not read the mailbox this time. It will try again at the next look.")
         return False
     found = skipped = 0
-    for m in res.answer.get("messages") or []:
+    for m in messages:
         mid = " ".join(str(m.get("message_id", "")).split())
         if not re.fullmatch(r"M-\d+", mid) or db.get_meta(f"mail_seen:{mid}"):
             continue
@@ -1016,8 +1138,8 @@ def read_mail():
             continue
         found += 1
         _email_order(mid, m)
-    _finish(job_id, res, started, f"{len(res.answer.get('messages') or [])} emails read: {found} orders, "
-                                  f"{skipped} not orders")
+    res.ok, res.error = True, ""
+    _finish(job_id, res, started, f"{len(messages)} emails read: {found} orders, {skipped} not orders")
     say(job_id, "Checker: no new emails." if not (found or skipped) else
         f"Checker read the new emails: {found} order{'s' if found != 1 else ''}"
         + (f", {skipped} that {'was' if skipped == 1 else 'were'} not an order" if skipped else "") + ".")
@@ -1038,12 +1160,15 @@ def read_calls():
         log(job_id, "lesson", f"lesson given to Checker in its instructions for this run: {r['text']}")
     res, started = _run(job_id, {"kind": "calls", "sim_steps": 6}, p_calls(), base_url() + "/calls/login",
                         CallsAnswer, agent=config.AGENT_READ)
-    if not res.ok:
+    calls = _whole_reading(job_id, res, "calls", "call_id", r"C-\d+", CALL_KEYS, "call", "/calls/log")
+    if not res.ok and not calls and _nothing_new(res, r"C-\d+"):
+        res.ok, res.error = True, ""
+    if not res.ok and not calls:
         _finish(job_id, res, started, "Could not read the phone system")
         say(job_id, "Checker could not read the phone system this time.")
         return False
     found = 0
-    for c in res.answer.get("calls") or []:
+    for c in calls:
         cid = " ".join(str(c.get("call_id", "")).split())
         if not re.fullmatch(r"C-\d+", cid) or db.get_meta(f"call_seen:{cid}"):
             continue
@@ -1053,7 +1178,8 @@ def read_calls():
             caller = " ".join(str(c.get("caller", "")).split())
             on_file = next((v[2] for word, v in config.EMAIL_ACCOUNTS.items() if word in caller.casefold()), "")
             _email_order(cid, {**c, "sender": caller, "sender_address": on_file}, source="phone")
-    _finish(job_id, res, started, f"{len(res.answer.get('calls') or [])} calls read: {found} orders")
+    res.ok, res.error = True, ""
+    _finish(job_id, res, started, f"{len(calls)} calls read: {found} orders")
     say(job_id, f"Checker read the call: {found} order{'s' if found != 1 else ''} in it." if found else
         "Checker read the call: no order in it.")
     log(job_id, "handoff", f"Checker -> board: phone system read, {found} orders")
@@ -1088,12 +1214,15 @@ def _email_order(mid, m, source="email"):
                       area="Customer queries", importance=2, due=due_ts(data), link=link,
                       why="The customer did not give every detail the transport system needs.")
     else:
-        say(None, f"Checker found an order {sender} {how} ({ref}). Logger needs your yes before typing it in."
+        own = decision("type_phone" if source == "phone" else "type_email") == "auto"
+        say(None, f"Checker found an order {sender} {how} ({ref}). "
+            + ("Logger types it in when the countdown ends, unless you stop it." if own
+               else "Logger needs your yes before typing it in.")
             + (" I used what you taught me." if learned else ""), "Checker")
         _ask_before_typing(ref, data, f"{sender} {how} an order ({ref}). Shall I type it in?", link, mid)
 
 
-def answer_email_order(portal_ref, yes, changes=None):
+def answer_email_order(portal_ref, yes, changes=None, by="person"):
     """The person's yes or no to typing an order in (from the website, an email or a phone call).
     Yes: it joins the normal flow (look first, type in, prove). No: nothing is typed, and the order stays on the
     board marked as refused. `changes` are details the person corrected before saying yes (emailed and phoned
@@ -1113,9 +1242,11 @@ def answer_email_order(portal_ref, yes, changes=None):
             return False
         _set_order(portal_ref, state="new" if yes else "declined", data_json=json.dumps(data),
                    fingerprint=fingerprint(data))
-    log(None, "gate", f"HUMAN APPROVAL {'GIVEN' if yes else 'REFUSED'}: type order {portal_ref} in"
-                      + (f", with {len(fixed)} correction{'s' if len(fixed) != 1 else ''}" if fixed else "")
-                      + ("" if yes else ". Nothing was typed in."))
+    _timer_answered(portal_ref)
+    if by == "person":
+        log(None, "gate", f"HUMAN APPROVAL {'GIVEN' if yes else 'REFUSED'}: type order {portal_ref} in"
+                          + (f", with {len(fixed)} correction{'s' if len(fixed) != 1 else ''}" if fixed else "")
+                          + ("" if yes else ". Nothing was typed in."))
     for key, old, new in fixed:
         add_lesson(o["meta"].get("sender", "this customer"), key, old, new, f"corrected on {portal_ref}")
     for c in db.q("SELECT id FROM cards WHERE connector=? AND source_mid=? AND source_sent LIKE 'email_order:%' "
@@ -1126,7 +1257,8 @@ def answer_email_order(portal_ref, yes, changes=None):
         else:
             board.dismiss(c["id"], "not to be typed in")
     if yes:
-        say(None, f"You said yes. {portal_ref} goes to Reviewer and Logger.", "Logger")
+        say(None, (f"You said yes. " if by == "person" else f"Nobody stopped it. ") +
+            f"{portal_ref} goes to Reviewer and Logger.", "Logger")
         spawn(enter, portal_ref)
     else:
         say(None, f"You said no. Nothing was typed in for {portal_ref}.", "Logger")
@@ -1141,10 +1273,119 @@ def answer_all_website_orders():
     return done
 
 
-def ask_mode():
-    """'every': ask before typing any order in (the default). 'unusual': ask only when something looks unusual.
-    'never' exists for tests and rehearsal scripts only; the board does not offer it."""
-    return db.get_meta("ask_typing", "every")
+# ---------- who decides: a person, or the agents after a short window in which a person can stop them ----------
+# Looking and checking (Checker reading, Reviewer reading back) never needs a yes: it changes nothing.
+# Everything that changes a system or reaches a customer is a decision. For each kind the person chooses
+# "ask" (wait for my yes) or "auto" (go ahead after AUTO_SECONDS unless I press Stop).
+DECISIONS = [
+    ("type_web", "Type in a new order from the customer's website", "Changes a system"),
+    ("type_email", "Type in an order that came by email", "Changes a system"),
+    ("type_phone", "Type in an order that came by phone", "Changes a system"),
+    ("change", "Change an order that is already booked", "Changes a system"),
+    ("tell_page", "Mark an order confirmed on the customer's page", "Reaches a customer"),
+    ("tell_email", "Send an email to a customer", "Reaches a customer"),
+]
+
+
+def policy():
+    saved = json.loads(db.get_meta("policy", "{}") or "{}")
+    return {kind: saved.get(kind, "ask") for kind, _, _ in DECISIONS}
+
+
+def decision(kind):
+    """'ask', 'auto', or 'now' (tests and scripts only: act at once, the behaviour before approvals came first)."""
+    return policy().get(kind, "ask")
+
+
+def set_policy(kind, value):
+    saved = policy()
+    if kind in saved and value in ("ask", "auto", "now"):
+        saved[kind] = value
+        db.set_meta("policy", json.dumps(saved))
+        _hold_what_is_now_ask()
+
+
+def set_all(value):
+    if value in ("ask", "auto", "now"):
+        db.set_meta("policy", json.dumps({kind: value for kind, _, _ in DECISIONS}))
+        _hold_what_is_now_ask()
+
+
+def mode_name():
+    values = set(policy().values())
+    return "ask" if values == {"ask"} else "auto" if values == {"auto"} else "mixed"
+
+
+def start_timer(kind, key, label):
+    """In 'go ahead' mode a decision gets a countdown. Our own code holds the step until it ends: the agent run is
+    not started (or the approval tool does not hand over its code) before then."""
+    if decision(kind) != "auto":
+        return False
+    earlier = db.one("SELECT state FROM timers WHERE key=?", (key,))
+    if earlier:                      # asked before: a countdown that a person stopped is never started again
+        return earlier["state"] == "counting"
+    db.run("INSERT OR REPLACE INTO timers(kind,key,label,due,state,created) VALUES (?,?,?,?,?,?)",
+           (kind, key, label, time.time() + config.AUTO_SECONDS, "counting", time.time()))
+    log(None, "gate", f"WORKING ON ITS OWN: {label} in {config.AUTO_SECONDS} s unless a person presses Stop")
+    say(None, f"{label} in {config.AUTO_SECONDS} seconds, unless you stop it.", label.split(" ")[0])
+    return True
+
+
+def stop_timer(key):
+    """A person pressed Stop: the step does not go ahead by itself. It becomes an ordinary request waiting for a yes."""
+    t = db.one("SELECT * FROM timers WHERE key=? AND state='counting'", (key,))
+    if not t or db.change("UPDATE timers SET state='stopped' WHERE id=? AND state='counting'", (t["id"],)) != 1:
+        return False
+    log(None, "gate", f"STOPPED BY A PERSON: {t['label']}. Now waiting for a yes or a no.")
+    say(None, "You stopped it. Nothing happens until you say yes or no.", t["label"].split(" ")[0])
+    return True
+
+
+def stop_all():
+    return sum(bool(stop_timer(t["key"])) for t in db.q("SELECT key FROM timers WHERE state='counting'"))
+
+
+def counting():
+    """The countdowns running now, soonest first, each with the seconds it has left."""
+    now, rows = time.time(), db.q("SELECT * FROM timers WHERE state='counting' ORDER BY due, id")
+    for t in rows:
+        t["left"] = max(0.0, t["due"] - now)
+    return rows
+
+
+def _hold_what_is_now_ask():
+    """A person switched a kind of decision back to 'ask me': countdowns of that kind already running stop."""
+    chosen = policy()
+    for t in db.q("SELECT key, kind FROM timers WHERE state='counting'"):
+        if chosen.get(t["kind"]) != "auto":
+            stop_timer(t["key"])
+
+
+def _timer_answered(key):
+    db.run("UPDATE timers SET state='answered' WHERE key=? AND state='counting'", (key,))
+
+
+def tick_timers():
+    """Let every countdown that has ended go ahead, once. Called a few times a second by the app."""
+    for t in db.q("SELECT * FROM timers WHERE state='counting' AND due<=?", (time.time(),)):
+        if db.change("UPDATE timers SET state='fired' WHERE id=? AND state='counting'", (t["id"],)) != 1:
+            continue                                   # stopped or answered in the same instant
+        log(None, "gate", f"AUTO-APPROVED AFTER {config.AUTO_SECONDS} s (NO OBJECTION): {t['label']}")
+        if t["kind"].startswith("type_"):
+            answer_email_order(t["key"], True, by="timer")
+        elif t["kind"] == "change":
+            decide(t["key"], True, by="timer")
+        else:
+            answer_reply(t["key"], True, by="timer")
+
+
+def timer_loop():
+    while True:
+        time.sleep(0.4)
+        try:
+            tick_timers()
+        except Exception:
+            traceback.print_exc()
 
 
 def unusual(data):
@@ -1166,7 +1407,9 @@ def _ask_before_typing(ref, data, title, link, source_key):
     odd = unusual(data)
     meta["unusual"] = odd
     _set_order(ref, state="suggested", meta_json=json.dumps(meta))
-    log(None, "gate", f"HUMAN APPROVAL ASKED: type order {ref} into the transport system?")
+    kind = {"email": "type_email", "phone": "type_phone"}.get(o.get("source"), "type_web")
+    if not start_timer(kind, ref, f"Logger will type in order {ref}"):
+        log(None, "gate", f"HUMAN APPROVAL ASKED: type order {ref} into the transport system?")
     board.propose("email_order", ref, source_key, title,
                   notes=f"{data['pallets']} pallets of {data['goods'].lower()}, {data['collection_site']} to "
                         f"{data['delivery_site']}, pick-up {data['collection_date']} at {data['collection_time']}."
@@ -1195,7 +1438,7 @@ def _review_new(ref, data):
                       area="Planning", importance=2, due=due, link=link,
                       why="New order with a collection less than six hours away.")
     # The first thing a person meets: a yes before anything is typed. (In 'unusual' mode, only for unusual orders.)
-    if ask_mode() == "every" or (ask_mode() == "unusual" and unusual(data)):
+    if decision("type_web") != "now":
         _ask_before_typing(ref, data, f"{config.SHIPPER_NAME} booked {ref} on their website. Shall I type it in?",
                            link, fingerprint(data))
 
@@ -1298,25 +1541,34 @@ def _propose_reply(portal_ref, preapproved=False):
                  "VALUES (?,?,?,?,?,?,?,?,?,?)", (token, portal_ref, kind, to_name, to_addr, subject, body, tms,
                                                  "approved" if preapproved else "proposed", time.time()))
     if preapproved:
-        log(None, "gate", f"HUMAN APPROVAL GIVEN earlier: telling the customer about {portal_ref} is covered by the yes to the change")
+        by_timer = db.one("SELECT t.id FROM approvals a JOIN timers t ON t.key=a.token WHERE a.portal_ref=? AND "
+                          "a.status='approved' AND t.state='fired' ORDER BY a.id DESC", (portal_ref,))
+        log(None, "gate", (f"AUTO-APPROVED earlier (no objection): telling the customer about {portal_ref} is covered "
+                           f"by the change that went ahead") if by_timer else
+            f"HUMAN APPROVAL GIVEN earlier: telling the customer about {portal_ref} is covered by the yes to the change")
         return _send_reply(rid)
     _set_order(portal_ref, confirm="waiting")
-    say(None, f"Responder is ready to tell {to_name} that {portal_ref} is booked. I need your yes first.", "Responder")
-    log(None, "gate", f"HUMAN APPROVAL ASKED: tell {to_name} that {portal_ref} is booked as {tms}?")
+    if not start_timer("tell_email" if kind == "email" else "tell_page", token,
+                       f"Responder will tell {to_name} that {portal_ref} is booked"):
+        say(None, f"Responder is ready to tell {to_name} that {portal_ref} is booked. I need your yes first.",
+            "Responder")
+        log(None, "gate", f"HUMAN APPROVAL ASKED: tell {to_name} that {portal_ref} is booked as {tms}?")
     board.propose("reply_approval", portal_ref, str(rid), f"Say yes or no: tell {to_name} that {portal_ref} is booked",
                   notes="Nothing is sent to a customer until you say yes.", area="Approvals", importance=2,
                   due=due_ts(d), link=f"/reply/{token}", why="A customer hears from us only after a person's yes.")
     return rid
 
 
-def answer_reply(token, yes):
+def answer_reply(token, yes, by="person"):
     """The person's yes or no to telling the customer. Only a waiting request can be answered, and only once."""
     if db.change("UPDATE replies SET status=?, decided=? WHERE token=? AND status='proposed'",
                  ("approved" if yes else "refused", time.time(), token)) == 0:
         return False
     r = db.one("SELECT * FROM replies WHERE token=?", (token,))
     board.complete(r["portal_ref"], "reply_approval", actor="user")
-    log(None, "gate", f"HUMAN APPROVAL {'GIVEN' if yes else 'REFUSED'}: tell {r['to_name']} about {r['portal_ref']}" + ("" if yes else ". Nothing was sent."))
+    _timer_answered(token)
+    if by == "person":
+        log(None, "gate", f"HUMAN APPROVAL {'GIVEN' if yes else 'REFUSED'}: tell {r['to_name']} about {r['portal_ref']}" + ("" if yes else ". Nothing was sent."))
     if yes:
         spawn(send_reply, r["id"])
     else:
@@ -1569,8 +1821,9 @@ def make_approval_tool(job_id, portal_ref, tms_ref, changes, data):
                                                                  change_summary[:300], json.dumps(changes), "pending",
                                                                  time.time()))
             db.run("UPDATE jobs SET status='awaiting_approval' WHERE id=?", (job_id,))
-            say(job_id, f"Logger needs your yes before changing {portal_ref}. It is waiting.")
-            log(job_id, "gate", f"HUMAN APPROVAL ASKED: change {portal_ref} ({tms_ref})?")
+            if not start_timer("change", token, f"Logger will change order {portal_ref}"):
+                say(job_id, f"Logger needs your yes before changing {portal_ref}. It is waiting.")
+                log(job_id, "gate", f"HUMAN APPROVAL ASKED: change {portal_ref} ({tms_ref})?")
             what = "; ".join(f"{PLAIN.get(c['field'], c['field']).lower()} {c['old'] or 'blank'} to {c['new']}"
                              for c in changes)
             board.propose("approval", portal_ref, str(appr_id), f"Say yes or no: change {portal_ref}, {what}",
@@ -1582,11 +1835,11 @@ def make_approval_tool(job_id, portal_ref, tms_ref, changes, data):
             a = db.one("SELECT status, code FROM approvals WHERE id=?", (appr_id,))
             if a["status"] == "approved":
                 db.run("UPDATE jobs SET status='running' WHERE id=?", (job_id,))
-                log(job_id, "gate", "HUMAN APPROVAL GIVEN: tool result returned to the session with a one-time code")
+                log(job_id, "gate", "APPROVED: tool result returned to the session with a one-time code")
                 return f"APPROVED. Supervisor code: {a['code']}"
             if a["status"] == "denied":
                 db.run("UPDATE jobs SET status='running' WHERE id=?", (job_id,))
-                log(job_id, "gate", "HUMAN APPROVAL REFUSED: tool result returned to the session, it must stop. Nothing was changed.")
+                log(job_id, "gate", "REFUSED: tool result returned to the session, it must stop. Nothing was changed.")
                 return "DENIED. The planner refused this change. Do not amend the order. Stop now."
             time.sleep(1)
         # Only a request that is still waiting can time out: a yes or no given at the last moment stands.
@@ -1603,7 +1856,7 @@ PLAIN = {"Collection time": "Pick-up time", "Collection date": "Pick-up date", "
          "Delivery site": "Delivery place", "Pallets": "Number of pallets", "Goods": "Goods"}
 
 
-def decide(token, approve):
+def decide(token, approve, by="person"):
     """Called when the person taps yes or no on the phone page. Only a request that is still waiting can be
     answered, and only once: the update itself checks that, so two taps cannot both count."""
     code = f"{secrets.randbelow(900000) + 100000}" if approve else None
@@ -1611,7 +1864,8 @@ def decide(token, approve):
                  ("approved" if approve else "denied", code, time.time(), token)) == 0:
         return False
     a = db.one("SELECT portal_ref FROM approvals WHERE token=?", (token,))
-    board.complete(a["portal_ref"], "approval", actor="user")
+    _timer_answered(token)
+    board.complete(a["portal_ref"], "approval", actor="user" if by == "person" else board.ACTOR_AGENT)
     return True
 
 

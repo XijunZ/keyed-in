@@ -11,7 +11,7 @@ import db
 CONNECTOR = "dispatch-agent"
 # Findings that go straight on the list. Anything else arrives as a suggestion to accept or dismiss.
 AUTO_ADD = {"approval", "proof_failed", "run_failed", "handed_over", "missing_info", "change_refused",
-            "change_not_made", "unsure_read", "confirm_failed", "reply_approval", "reply_differs"}
+            "change_not_made", "unsure_read", "confirm_failed", "reply_approval", "reply_differs", "reading_lost"}
 ACTOR_AGENT = f"connector:{CONNECTOR}"
 
 

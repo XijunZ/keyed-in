@@ -53,6 +53,7 @@ MAX_TIME_S = int(os.getenv("MAX_TIME_S", "240"))
 MAX_PARALLEL_RUNS = int(os.getenv("MAX_PARALLEL_RUNS", "3"))  # H allows three sessions at once on the free plan
 APPROVAL_WAIT_S = int(os.getenv("APPROVAL_WAIT_S", "170"))    # how long the agent waits for a person
 WATCH_EVERY_S = int(os.getenv("WATCH_EVERY_S", "180"))        # "keep watching": seconds between looks
+AUTO_SECONDS = int(os.getenv("AUTO_SECONDS") or 8)            # "work on your own": seconds a person has to stop a step
 
 # What the agent sees at each step: the picture of the page AND its text, so it copies characters, not pixels.
 BROWSER_MODE = {"type": "visual", "markdown": True}

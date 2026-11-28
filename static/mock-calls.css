@@ -1,0 +1,117 @@
+/* Mock phone-calls site (fictional). Appearance only. System fonts, no animation. */
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;font-size:16px;line-height:1.45;
+  background:#eef3f2;margin:0;color:#10201f}
+a{color:#0b6b66}
+svg{vertical-align:middle;flex:none}
+
+#top{background:#0f4c4a;color:#fff;padding:14px 28px;font-size:21px;font-weight:700;display:flex;align-items:center;
+  flex-wrap:wrap;gap:6px 12px}
+#top .mark{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:10px;
+  background:#0d9488;color:#fff}
+#top small{font-size:15px;font-weight:400;color:#cdeae6;margin-left:6px}
+
+#nav{background:#fff;border-bottom:1px solid #c9d9d6;padding:0 28px;display:flex;gap:6px}
+#nav a{display:inline-block;padding:13px 16px;font-size:16px;font-weight:600;color:#0f4c4a;text-decoration:none;
+  border-bottom:3px solid transparent}
+#nav a:first-child{border-bottom-color:#0d9488}
+#nav a:last-child{margin-left:auto;font-weight:400;color:#33504d;text-decoration:underline}
+
+#main{max-width:1120px;margin:24px auto;padding:0 28px}
+h2{font-size:26px;margin:0 0 6px;color:#0f4c4a}
+h2+p{margin:0 0 16px;color:#33504d;font-size:16px}
+h3{font-size:19px;margin:0 0 12px;color:#0f4c4a;display:flex;align-items:center;gap:8px}
+h3 svg{color:#0d9488}
+
+.card{background:#fff;border:1px solid #c9d9d6;border-radius:12px;padding:20px 22px;margin:0 0 18px;
+  box-shadow:0 1px 2px rgba(15,76,74,.08)}
+.card.list{padding:0;overflow:hidden}
+
+table.grid{border-collapse:collapse;width:100%;font-size:16px}
+table.grid th,table.grid td{border-bottom:1px solid #dde8e6;padding:13px 16px;text-align:left;vertical-align:middle}
+table.grid tr:last-child td,table.grid tr:last-child th{border-bottom:0}
+table.grid th{background:#f1f7f6;font-size:15px;font-weight:700;color:#33504d}
+tr.new td{font-weight:700;background:#f2fbf9}
+table.grid td a{font-weight:700;color:#0b6b66}
+.ico{color:#0d9488;margin-right:8px}
+
+/* call details: label / value summary */
+.card.details{padding:6px 22px}
+.card.details table.grid{width:100%!important}
+.card.details th{background:none;width:150px;color:#4a6461;font-weight:600;padding-left:0}
+.card.details td{font-weight:600;padding-left:0}
+
+.tag{display:inline-block;font-size:15px;font-weight:700;padding:3px 12px;border-radius:999px;background:#0d7a72;color:#fff}
+.tag.heard{background:#e1e9e7;color:#3a4f4c;font-weight:600}
+
+.player audio{display:block;width:100%;min-height:48px;height:54px}
+.say{white-space:pre-wrap;border:1px solid #dde8e6;border-left:4px solid #0d9488;background:#f7fbfa;border-radius:8px;
+  padding:16px 18px;font-size:17px;line-height:1.6;color:#10201f}
+.how{margin-top:14px;font-size:15px;color:#33504d;border-left:3px solid #0d9488;padding:4px 0 4px 10px}
+.how.standin{border-left-color:#b45309;background:#fff4e0;color:#7a3d00;padding:10px 12px;border-radius:0 8px 8px 0;font-weight:600}
+
+label{font-weight:600;font-size:16px}
+input[type=text],input[type=password]{font:inherit;font-size:17px;padding:10px 12px;width:100%;max-width:360px;margin-top:6px;
+  border:1px solid #6f8582;border-radius:8px;background:#fff;color:#10201f}
+input[type=text]:focus,input[type=password]:focus{outline:3px solid #7fd1c9;border-color:#0d7a72}
+.btn{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:16px;font-weight:700;padding:10px 20px;
+  border-radius:8px;cursor:pointer;text-decoration:none;background:#fff;color:#0f4c4a;border:1px solid #0f4c4a}
+button.btn{background:#0d7a72;color:#fff;border-color:#0d7a72;padding:11px 26px}
+.err{background:#fde8e8;border:1px solid #b42318;color:#8a1c12;padding:12px 14px;margin-bottom:14px;border-radius:8px;font-weight:600}
+
+/* signed out: centred sign-in card */
+.signin{max-width:440px;margin:40px auto;padding:28px 30px}
+.signin h2{font-size:23px;margin-bottom:14px}
+.signin p{margin:0 0 16px}
+.signin input[type=text],.signin input[type=password]{max-width:none}
+
+#foot{max-width:1120px;margin:8px auto 28px;padding:0 28px;color:#4a6461;font-size:15px}
+
+/* ---- pass 2: cloud phone system conventions (left rail, avatars, waveform, speaker turn) ---- */
+.decor{cursor:default;user-select:none}
+#top{padding:10px 24px;font-size:20px}
+#top .mark{width:34px;height:34px}
+.avatar{display:inline-flex;align-items:center;justify-content:center;flex:none;width:34px;height:34px;border-radius:50%;
+  background:#cfeae6;color:#0f4c4a;font-size:16px;font-weight:700;line-height:1;vertical-align:middle;margin-right:10px}
+.avatar.me{margin:0 0 0 auto;background:#f2c078;color:#4a2c00;border:2px solid #fff}
+.avatar.big{width:76px;height:76px;font-size:32px;margin:0 22px 0 0;background:#0d9488;color:#fff}
+.dir{display:inline-flex;vertical-align:middle;margin-right:8px;color:#0d9488}
+
+@media (min-width:1000px){
+  body.in{display:grid;grid-template-columns:190px minmax(0,1fr);grid-template-rows:auto 1fr auto;min-height:100vh}
+  body.in #top{grid-column:1/-1}
+  body.in #nav{grid-column:1;grid-row:2/4;flex-direction:column;gap:4px;padding:16px 12px;border-bottom:0;
+    border-right:1px solid #c9d9d6;background:#fff}
+  body.in #main{grid-column:2;grid-row:2;margin:22px 0 0;padding:0 28px;max-width:1040px;width:100%}
+  body.in #foot{grid-column:2;grid-row:3;margin:8px 0 24px;max-width:1040px}
+  body.in #nav a{display:flex;align-items:center;gap:10px;padding:11px 12px;border-bottom:0;border-radius:8px}
+  body.in #nav a:first-child{background:#dff3f0;color:#0f4c4a;border-left:4px solid #0d9488;border-bottom:0}
+  body.in #nav a:last-child{margin:auto 0 0;border-top:1px solid #dde8e6;border-radius:0;padding-top:14px}
+  body.in #nav .railitem{display:flex;align-items:center;padding:11px 16px;color:#b9c7c4}
+}
+@media (max-width:999px){#nav .railitem{display:none}#nav a svg{margin-right:6px}}
+
+table.grid td:nth-child(3){font-variant-numeric:tabular-nums;white-space:nowrap}
+.card.list td:nth-child(5),.card.list th:nth-child(5){text-align:right;font-variant-numeric:tabular-nums}
+.card.list td:last-child{text-align:right}
+.card.list td:last-child a{display:inline-block;padding:6px 12px;border:1px solid #0b6b66;border-radius:8px;background:#fff}
+tr:not(.new) td .avatar{background:#e6eceb;color:#3a4f4c}
+
+.card.details{display:flex;align-items:center;padding:8px 22px}
+.card.details table.grid{flex:1}
+.card.details th,.card.details td{padding-top:7px;padding-bottom:7px}
+.card.player{padding:14px 22px}
+.card.player h3{margin-bottom:6px}
+.wave{display:block;width:100%;height:44px;fill:#7cc9c1;margin-bottom:4px}
+.player audio{height:48px}
+.player .how{margin-top:8px}
+.card.transcript{padding:16px 22px}
+.turn{display:flex;align-items:flex-start;gap:4px}
+.turn .avatar{margin-top:6px}
+.turn .say{flex:1;border:1px solid #cfe3e0;border-left:1px solid #cfe3e0;border-radius:4px 16px 16px 16px;background:#eef8f6}
+.card.list th,.card.list td{padding:12px 12px}
+.card.list td:nth-child(2),.card.list td:nth-child(5),.card.list td:last-child{white-space:nowrap}
+.card.list th,.card.list td{padding:12px 8px}
+.card.list td:first-child{padding-left:14px}.card.list td:last-child{padding-right:14px}
+.card.list td:last-child a{padding:6px 10px}

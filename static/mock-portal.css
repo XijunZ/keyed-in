@@ -1,0 +1,98 @@
+/* Look of the fictional customer portal (mock_portal.py). Appearance only. Delete-safe: pages still work unstyled. */
+*{box-sizing:border-box}
+html{font-size:16px}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.45;background:#f7f3ee;margin:0;color:#241729}
+a{color:#6b2f7d}
+#top{background:#3d1f47;color:#fff;padding:14px 24px;font-size:21px;font-weight:700;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:4px solid #e08a1e}
+#top svg{flex:none}
+#top small{font-size:15px;font-weight:400;color:#eadcf0;margin-left:auto}
+#nav{background:#fff;border-bottom:1px solid #e2d8cc;padding:0 24px;display:flex;gap:6px}
+#nav a{color:#3d1f47;text-decoration:none;font-weight:600;font-size:16px;padding:12px 14px;display:inline-flex;align-items:center;gap:8px;border-bottom:3px solid transparent}
+#nav a:first-child{border-bottom-color:#e08a1e}
+#nav a:last-child{margin-left:auto;font-weight:500}
+#main{background:#fff;margin:20px 24px;padding:24px;border:1px solid #e2d8cc;border-radius:12px;box-shadow:0 1px 3px rgba(61,31,71,.08)}
+h2{font-size:23px;margin:0 0 10px;color:#3d1f47}
+p{margin:0 0 14px}
+table.grid{border-collapse:collapse;width:100%;font-size:15px}
+table.grid th,table.grid td{border-bottom:1px solid #ebe3d9;padding:11px 10px;text-align:left;vertical-align:top}
+table.grid th{background:#f5eee6;color:#3d1f47;font-weight:700;border-bottom:2px solid #d9cbb9}
+table.grid tr:first-child th:first-child{border-top-left-radius:8px}
+table.grid tr:first-child th:last-child{border-top-right-radius:8px}
+table.grid td:first-child{font-weight:700;white-space:nowrap}
+table.grid td.NEW,table.grid td.CHANGED,table.grid td.CONFIRMED{white-space:nowrap}
+.chip{display:inline-block;padding:3px 11px;border-radius:999px;font-size:15px;font-weight:700;white-space:nowrap;border:1px solid transparent}
+.NEW .chip{background:#ffe2a6;color:#4a2f00;border-color:#d99a1f}
+.CHANGED .chip{background:#ffcdb8;color:#5c1a05;border-color:#d9623a}
+.CONFIRMED .chip{background:#cfeccc;color:#12421a;border-color:#4d9a57}
+/* detail card on the confirm page */
+table.grid.detail{width:auto;min-width:480px;border:1px solid #e2d8cc;border-radius:10px;border-collapse:separate;border-spacing:0;overflow:hidden;margin:6px 0 20px}
+table.grid.detail th{width:150px;border-bottom:1px solid #ebe3d9;border-radius:0}
+table.grid.detail td{font-weight:400;white-space:normal}
+table.grid.detail tr:last-child th,table.grid.detail tr:last-child td{border-bottom:0}
+label{font-weight:600;color:#3d1f47;display:inline-block;margin-bottom:5px}
+input[type=text],input[type=password]{font:inherit;font-size:16px;padding:10px 12px;width:320px;max-width:100%;border:1.5px solid #8d7a94;border-radius:8px;background:#fff;color:#241729}
+input[type=text]:focus,input[type=password]:focus{outline:3px solid #f2c27a;border-color:#3d1f47}
+.btn{font:inherit;font-size:16px;font-weight:700;padding:10px 22px;background:#3d1f47;color:#fff;border:1.5px solid #3d1f47;border-radius:8px;cursor:pointer;text-decoration:none;display:inline-block}
+a.btn-sm{font-size:15px;font-weight:700;padding:5px 13px;background:#e08a1e;color:#2a1600;border:1.5px solid #b56a0c;border-radius:7px;text-decoration:none;display:inline-block;white-space:nowrap}
+a.cancel{margin-left:14px;font-weight:600}
+.err{background:#fde3e3;border:1px solid #b00;color:#8a0000;padding:11px 14px;margin-bottom:16px;border-radius:8px;font-weight:600}
+.okmsg{background:#d9f0d5;border:1px solid #2a7a2a;color:#174a17;padding:11px 14px;margin-bottom:16px;border-radius:8px;font-weight:600}
+#foot{margin:16px 24px;color:#6a5a6e;font-size:15px}
+/* signed-out: centred sign-in card */
+body.anon #main{max-width:440px;margin:56px auto 20px;padding:30px 32px}
+body.anon #main input[type=text],body.anon #main input[type=password]{width:100%}
+body.anon #main .btn{width:100%}
+body.anon #foot{text-align:center}
+@media (max-width:1150px){
+  #top{padding:12px 14px}#nav{padding:0 14px}
+  #main{margin:12px 10px;padding:14px 10px}
+  body.anon #main{margin:40px auto 16px;padding:26px 24px}
+  table.grid th,table.grid td{padding:9px 5px}
+  table.grid.detail th,table.grid.detail td{padding:10px 12px}
+  .chip{padding:2px 7px}
+  a.btn-sm{padding:4px 8px}
+  #foot{margin:12px 14px}
+}
+
+/* ---- pass 2: reads as a customer ordering portal. Everything .decor is inert decoration. ---- */
+.decor{cursor:default;user-select:none}
+#top{padding-top:16px;padding-bottom:16px;font-size:23px;letter-spacing:-.01em}
+#top small{text-align:right}
+.acct{display:inline-flex;align-items:center;gap:14px;color:#cdb9d6;margin-left:6px}
+.acct b{width:40px;height:40px;border-radius:50%;background:#e08a1e;color:#2a1600;font-size:15px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;border:2px solid #f6d7a6}
+/* branded band: plum block with a woven amber pattern; the content card sits over its lower edge */
+.band{height:74px;background-color:#4a2756;background-image:repeating-linear-gradient(135deg,rgba(224,138,30,.22) 0 2px,transparent 2px 18px),repeating-linear-gradient(45deg,rgba(255,255,255,.07) 0 2px,transparent 2px 18px),linear-gradient(90deg,#3d1f47,#6b2f7d 60%,#8a3f6d)}
+body.in #main{margin-top:-44px;position:relative;box-shadow:0 6px 18px rgba(61,31,71,.16);border-color:#dccfe0}
+h2{font-size:25px}
+/* order rows that feel like order cards (still the same table) */
+table.grid td{padding-top:15px;padding-bottom:15px}
+table.grid tr:has(td.NEW,td.CHANGED,td.CONFIRMED) td:first-child{font-size:17px;color:#3d1f47;box-shadow:inset 5px 0 0 #d99a1f;padding-left:14px}
+table.grid tr:has(td.CHANGED) td:first-child{box-shadow:inset 5px 0 0 #d9623a}
+table.grid tr:has(td.CONFIRMED) td:first-child{box-shadow:inset 5px 0 0 #4d9a57}
+table.grid tr:has(td.CHANGED) td{background:#fff8f4}
+table.grid tr:has(td.CONFIRMED) td{background:#f8fcf7}
+table.grid tr:first-child th:first-child{padding-left:14px}
+/* wordless progress: three dots on a line */
+.steps{display:flex;align-items:center;width:78px;margin:9px 0 0 4px;position:relative;justify-content:space-between}
+.steps::before{content:"";position:absolute;left:5px;right:5px;top:50%;height:3px;margin-top:-1.5px;background:#ddd2e0}
+.steps i{position:relative;width:13px;height:13px;border-radius:50%;background:#fff;border:3px solid #cbbdd0;display:block}
+.NEW .steps i:nth-child(1){background:#e08a1e;border-color:#b56a0c}
+.CHANGED .steps i:nth-child(1){background:#e08a1e;border-color:#b56a0c}
+.CHANGED .steps i:nth-child(2){background:#e2552b;border-color:#a9391a}
+.CHANGED .steps::before{background:linear-gradient(90deg,#d9623a 50%,#ddd2e0 50%)}
+.CONFIRMED .steps i{background:#3f9a4c;border-color:#2a7435}
+.CONFIRMED .steps::before{background:#4d9a57}
+/* confirm page: order summary card with the progress on top */
+.summary{display:inline-block;border:1px solid #e2d8cc;border-radius:12px;padding:16px 18px 4px;background:#fcfaf7;margin:6px 0 18px;max-width:100%}
+.summary .steps.big{width:240px;margin:2px 0 14px 2px}
+.summary .steps.big i{width:18px;height:18px}
+.summary table.grid.detail{margin:0 0 14px;background:#fff}
+.summary table.grid.detail td{padding-top:10px;padding-bottom:10px}
+form .btn{padding:12px 28px;font-size:17px;box-shadow:0 2px 0 #24102b}
+@media (max-width:1150px){
+  body.in #main{margin-top:-40px}
+  .band{height:64px}
+  .steps{width:66px;margin-left:2px}
+  table.grid td{padding-top:12px;padding-bottom:12px}
+  table.grid tr:has(td.NEW,td.CHANGED,td.CONFIRMED) td:first-child{padding-left:11px;font-size:16px}
+}

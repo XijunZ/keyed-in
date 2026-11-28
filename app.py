@@ -31,6 +31,7 @@ TECH_LABELS = {"monitor": "read customer portal", "mail": "read orders mailbox",
                "confirm": "confirm on customer portal", "reply": "send approved email",
                "review": "read sent email back"}
 ROLES = ["Checker", "Logger", "Reviewer", "Responder"]
+SOON = "Going ahead by itself in a few seconds, unless you stop it"
 KIND_LABELS = {"calls": "Read the phone call", "mail": "Read the orders mailbox", "monitor": "Read the customer page", "check": "Look first (no duplicates)", "enter": "Type the order in",
                "prove": "Check it saved", "amend": "Change the order", "confirm": "Tell the customer",
                "reply": "Send the approved email", "review": "Read the sent email back"}
@@ -96,6 +97,9 @@ def create_app():
 
     def view():
         orders = db.q("SELECT * FROM orders WHERE state!='dismissed' ORDER BY source DESC, portal_ref")
+        # steps that go ahead by themselves when their countdown ends ("work on your own"), unless a person stops them
+        timers = engine.counting()
+        counting = {t["key"] for t in timers}
         for o in orders:
             o["data"] = json.loads(o["data_json"] or "{}")
             o["meta"] = json.loads(o.get("meta_json") or "{}")
@@ -115,14 +119,26 @@ def create_app():
             o["watch"] = running["view_url"] if running else ""
             o["agent_runs"] = db.one("SELECT COUNT(*) AS n FROM jobs WHERE portal_ref=? AND mode='live' AND "
                                      "kind!='hold'", (o["portal_ref"],))["n"]
+            o["counting"] = o["state"] == "suggested" and o["portal_ref"] in counting
+            if o["counting"]:
+                o["label"] = SOON
             if o["state"] == "amending":
                 a = db.one("SELECT token FROM approvals WHERE portal_ref=? AND status='pending'", (o["portal_ref"],))
                 o["approve_token"] = a["token"] if a else ""
+                o["approve_counting"] = bool(a) and a["token"] in counting
                 if a:
-                    o["label"], o["tone"] = "Waiting for your yes", "warn"
+                    o["label"], o["tone"] = (SOON if o["approve_counting"] else "Waiting for your yes"), "warn"
         for o in orders:
             o["reply"] = db.one("SELECT * FROM replies WHERE portal_ref=? AND status!='replaced' ORDER BY id DESC",
                                 (o["portal_ref"],))
+            o["tell_counting"] = bool(o["reply"]) and o["reply"]["token"] in counting
+
+        for t in timers:    # each countdown can also be watched, and stopped, on a phone-sized page
+            if t["kind"].startswith("type_"):
+                token = next((o["meta"].get("ask_token") for o in orders if o["portal_ref"] == t["key"]), "")
+                t["phone"] = f"/order/{token}" if token else ""
+            else:
+                t["phone"] = ("/approve/" if t["kind"] == "change" else "/reply/") + t["key"]
 
         # What needs the person comes first, then what is being worked on, then the rest.
         def rank(o):
@@ -140,9 +156,13 @@ def create_app():
         lanes = []
         for role in ROLES:
             last = db.one("SELECT text, at FROM narration WHERE role=? ORDER BY id DESC LIMIT 1", (role,))
-            waits = {"Logger": len([o for o in orders if o["state"] == "suggested" or o.get("approve_token")]),
-                     "Responder": len([o for o in orders if o.get("confirm") == "waiting"])}.get(role, 0)
-            lanes.append({"name": role, "does": engine.ROLE_DOES[role], "waits": waits,
+            waits = {"Logger": len([o for o in orders if (o["state"] == "suggested" and not o["counting"])
+                                    or (o.get("approve_token") and not o.get("approve_counting"))]),
+                     "Responder": len([o for o in orders if o.get("confirm") == "waiting"
+                                       and not o["tell_counting"]])}.get(role, 0)
+            soon = len([t for t in timers if t["kind"].startswith("tell") == (role == "Responder")]) \
+                if role in ("Logger", "Responder") else 0
+            lanes.append({"name": role, "does": engine.ROLE_DOES[role], "waits": waits, "soon": soon,
                           "running": len([j for j in active if j.get("role") == role]),
                           "line": last["text"] if last and now - last["at"] < 1200 else "",
                           "done": db.one("SELECT COUNT(*) AS n FROM jobs WHERE role=? AND status='done' AND mode=?",
@@ -156,11 +176,15 @@ def create_app():
                     "LEFT JOIN jobs j ON j.id=l.job_id ORDER BY l.id DESC LIMIT 70")
         pending_replies = db.q("SELECT * FROM replies WHERE status='proposed' ORDER BY id")
         asking = [o for o in orders if o["state"] == "suggested"]
+        # What waits for a yes. A step with a countdown running is not waiting: it goes ahead unless stopped.
+        ask_wait = [o for o in asking if not o["counting"]]
+        appr_wait = [a for a in db.q("SELECT token FROM approvals WHERE status='pending' ORDER BY id")
+                     if a["token"] not in counting]
+        tell_wait = [r for r in pending_replies if r["token"] not in counting]
         # one link that opens the first waiting request on a phone-sized page
-        first = (f"/order/{asking[0]['meta'].get('ask_token')}" if asking and asking[0]["meta"].get("ask_token") else "")
-        approvals = db.q("SELECT token FROM approvals WHERE status='pending' ORDER BY id")
-        first = (f"/approve/{approvals[0]['token']}" if approvals else first) or \
-            (f"/reply/{pending_replies[0]['token']}" if pending_replies else "")
+        first = (f"/approve/{appr_wait[0]['token']}" if appr_wait else "") or \
+            (f"/order/{ask_wait[0]['meta']['ask_token']}" if ask_wait and ask_wait[0]["meta"].get("ask_token") else "") or \
+            (f"/reply/{tell_wait[0]['token']}" if tell_wait else "")
         says = db.q("SELECT n.*, j.portal_ref FROM narration n LEFT JOIN jobs j ON j.id=n.job_id "
                     "WHERE n.at>? ORDER BY n.id DESC LIMIT 6", (time.time() - 900,))
         watch = next((j["view_url"] for j in reversed(active) if j.get("view_url")), "")
@@ -171,8 +195,10 @@ def create_app():
                     history=board.history(8), active=active, says=says, watch=watch, mode=engine.mode(),
                     watching=engine.watch_state(), lanes=lanes, sessions=sessions, feed=feed,
                     pending_replies=pending_replies, in_use=len(active), limit=config.MAX_PARALLEL_RUNS,
-                    asking=asking, first_waiting=first, ask_mode=engine.ask_mode(),
-                    web_asking=len([o for o in asking if o.get("source") == "portal"]),
+                    asking=asking, first_waiting=first, mode_name=engine.mode_name(), timers=timers,
+                    needs=len(ask_wait) + len(appr_wait) + len(tell_wait), tell_waiting=len(tell_wait),
+                    auto_seconds=config.AUTO_SECONDS,
+                    web_asking=len([o for o in ask_wait if o.get("source") == "portal"]),
                     lessons=engine.lessons(), fields=[(k, engine.PLAIN.get(engine.LABELS[k], engine.LABELS[k]))
                                                       for k in engine.ORDER_FIELDS],
                     live_ready=engine.live_ready(), cfg=config, now=time.time(),
@@ -199,8 +225,12 @@ def create_app():
                 return "I could not use that. Check that no detail is left empty.", 409
         elif what == "yesall":
             engine.answer_all_website_orders()
-        elif what == "askmode":
-            db.set_meta("ask_typing", "unusual" if request.form.get("mode") == "unusual" else "every")
+        elif what == "stop" and ref:          # a person stops a countdown: that step now waits for a yes
+            engine.stop_timer(ref)
+        elif what == "stopall":
+            engine.stop_all()
+        elif what == "setall":                # the two-way switch: ask me every time / work on your own
+            engine.set_all("auto" if request.form.get("all") == "auto" else "ask")
         elif what == "forget" and ref:
             engine.forget_lesson(int(ref))
         elif what == "tellall":
@@ -288,12 +318,36 @@ def create_app():
         elif what == "reset":
             if engine.active_jobs():   # starting again under a running agent would mix old work into the new state
                 return "I am still working. Wait until I finish, then start again.", 409
-            mode = engine.mode()
+            mode, chosen = engine.mode(), db.get_meta("policy", "{}")
             db.init(reset=True)
             db.set_meta("mode", mode)
+            db.set_meta("policy", chosen)   # starting again keeps the settings the person chose
         else:
             abort(404)
         return jsonify(ok=True)
+
+    # ----- settings: who decides, a person or the agents after a short window -----
+    @app.route("/settings", methods=["GET", "POST"])
+    def settings():
+        if request.method == "POST":
+            if request.form.get("all") in ("ask", "auto"):
+                engine.set_all(request.form["all"])
+            kind, _, value = request.form.get("set", "").partition(":")
+            if kind and value in ("ask", "auto"):
+                engine.set_policy(kind, value)
+            return redirect(url_for("settings"))
+        why = {"Changes a system": "These type into your transport system, or change what is in it.",
+               "Reaches a customer": "These are seen by your customer.",
+               "Reaches our own team": "Messages to your own planners and drivers."}
+        groups = [(g, why[g], [(k, label) for k, label, group in engine.DECISIONS if group == g]) for g in why]
+        return render_template("settings.html", groups=groups, policy=engine.policy(), mode_name=engine.mode_name(),
+                               seconds=config.AUTO_SECONDS, cfg=config)
+
+    def timer_of(key):
+        """For a phone page: seconds left on this request's countdown (None if none is running), and how it ended."""
+        t = db.one("SELECT * FROM timers WHERE key=?", (key,))
+        left = max(0.0, t["due"] - time.time()) if t and t["state"] == "counting" else None
+        return dict(left=left, fired=bool(t) and t["state"] == "fired", stopped=bool(t) and t["state"] == "stopped")
 
     # ----- phone approval -----
     @app.route("/approve/<token>", methods=["GET", "POST"])
@@ -302,11 +356,14 @@ def create_app():
         if not a:
             abort(404)
         if request.method == "POST":
-            engine.decide(token, request.form.get("decision") == "approve")
+            if request.form.get("decision") == "stop":
+                engine.stop_timer(token)
+            else:
+                engine.decide(token, request.form.get("decision") == "approve")
             return redirect(url_for("approve", token=token))
         a["changes"] = json.loads(a["changes_json"] or "[]")
         o = engine.order(a["portal_ref"])
-        return render_template("approve.html", a=a, o=o, cfg=config)
+        return render_template("approve.html", a=a, o=o, cfg=config, **timer_of(token))
 
     shots = {}
 
@@ -355,10 +412,14 @@ def create_app():
         if not o:
             abort(404)
         if request.method == "POST":
-            engine.answer_email_order(o["portal_ref"], request.form.get("decision") == "yes")
+            if request.form.get("decision") == "stop":
+                engine.stop_timer(o["portal_ref"])
+            else:
+                engine.answer_email_order(o["portal_ref"], request.form.get("decision") == "yes")
             return redirect(url_for("ask_order", token=token))
         o = engine.order(o["portal_ref"])
-        return render_template("ask.html", o=o, cfg=config, token=token, next_url=next_waiting(skip=token))
+        return render_template("ask.html", o=o, cfg=config, token=token, next_url=next_waiting(skip=token),
+                               **timer_of(o["portal_ref"]))
 
     @app.route("/reply/<token>", methods=["GET", "POST"])
     def reply(token):
@@ -366,10 +427,13 @@ def create_app():
         if not r:
             abort(404)
         if request.method == "POST":
-            engine.answer_reply(token, request.form.get("decision") == "yes")
+            if request.form.get("decision") == "stop":
+                engine.stop_timer(token)
+            else:
+                engine.answer_reply(token, request.form.get("decision") == "yes")
             return redirect(url_for("reply", token=token))
         return render_template("reply.html", r=r, o=engine.order(r["portal_ref"]), cfg=config,
-                               next_url=next_waiting(skip=token))
+                               next_url=next_waiting(skip=token), **timer_of(token))
 
     return app
 
@@ -381,4 +445,5 @@ if __name__ == "__main__":
 
     engine.recover_after_restart()
     threading.Thread(target=engine.watcher, daemon=True).start()
+    threading.Thread(target=engine.timer_loop, daemon=True).start()   # lets countdowns end ("work on your own")
     app.run(host="127.0.0.1", port=config.PORT, threaded=True, debug=False)

@@ -17,7 +17,8 @@ have no API (no way for other software to talk to them): the only way in is the 
 ## What it does
 Four computer-use agents, each its own H Agents API session with its own instructions and sign-in. They never talk
 to each other directly: the board takes each agent's typed answer, hands the work to the next, and stops for a
-person's yes before anything is carried out.
+person's yes before anything is carried out (or, if you choose "Work on your own", gives you 8 seconds to stop
+each step).
 
 | Agent | Its job |
 |---|---|
@@ -72,14 +73,18 @@ The agent's browser runs in H's cloud and cannot open `localhost`, so the two mo
    address it prints into `.env` as `PUBLIC_BASE_URL`. Restart the app.
 4. Open http://localhost:5057 on this computer. Open "Practice or live, and other details" and press **Switch to live**.
 5. Press **Look for new orders and do them**. In about a minute an amber bar asks for your yes before anything is
-   typed in. Watch the lanes and the right-hand log, and answer the yes/no requests as they appear. Every run has a "watch" link while it is going and a "replay" after.
+   typed in. Watch the lanes and the right-hand log, and answer the yes/no requests as they appear. Or switch to
+   **Work on your own** (under the lanes, or on the Settings page): each step then shows an 8-second countdown
+   with a Stop button and goes ahead if nobody stops it. Every run has a "watch" link while it is going and a "replay" after.
 
 What the public address serves: only the four mock sites (`/tms`, `/portal`, `/mail`, `/calls`), the phone yes/no links
 (`/approve/<link>`, `/reply/<link>`) and the style sheet. The desk and its buttons answer on this computer only.
 
 For the phone call with real speech-to-text, also set `ELEVENLABS_API_KEY` in `.env` (without it the call's
 written record is a labelled stand-in). `scripts/make_call_audio.py` re-makes the recorded call.
-The whole demo hands-free, for rehearsal: `.venv/bin/python scripts/demo_run.py` (about 14 minutes, uses credits).
+The whole demo hands-free, for rehearsal: `.venv/bin/python scripts/demo_run.py` runs it in "Work on your own"
+(about 13 minutes, uses credits); `.venv/bin/python scripts/demo_run.py ask` is a short run in "Ask me every time"
+(about 5 minutes).
 
 One run from the command line, with timings: `.venv/bin/python scripts/live_check.py monitor`
 (or `enter NV-70418`, `prove NV-70418`, `amend NV-70418`).
@@ -93,15 +98,19 @@ Stop any stray agent sessions: `.venv/bin/python scripts/live_check.py cancel`.
 | `board.py` | Task board: cards, history, suggestions from the agent, auto-rank and re-rank |
 | `mock_tms.py`, `mock_portal.py`, `mock_mail.py`, `mock_calls.py` | The four fictional websites the agents operate: transport system, customer order page, shared orders mailbox, phone system |
 | `db.py`, `config.py` | One small SQLite file for all state; names and settings |
-| `tests/test_local.py` | 142 local checks, no agent needed |
+| `tests/test_local.py` | 175 local checks, no agent needed |
 
 ## Safety by design
 - **A person's yes before anything is carried out**: before any order is typed in, before a booked order is
   changed, before a customer is told anything. The first request appears about a minute after the big button, as an
-  amber "Waiting for your yes" bar across the top of the board. A setting lets a planner relax the first gate to
-  "only when something looks unusual". Each gate is enforced by the program or the mock tool, not by
+  amber "Waiting for your yes" bar across the top of the board. Each gate is enforced by the program or the mock tool, not by
   asking the agent nicely: runs are not started before the yes; the transport system needs a one-time code tied
   to the approved change; the outbox sends only the approved message, word for word.
+- **You choose who decides** (the Settings page). "Ask me every time" is the default. "Work on your own" gives
+  each step that changes a system or reaches a customer an 8-second countdown with a Stop button: if nobody
+  stops it, it goes ahead and the log says `AUTO-APPROVED AFTER 8 s (NO OBJECTION)`; Stop turns it back into a
+  request for a yes. Each kind of decision can be set on its own. The wait is held by the program: an agent is
+  not started, or not given its one-time code, until the countdown ends. Looking and checking never need a yes.
 - **One misread can never cause action.** The customer page is read twice, by two agent runs at once, and the board
   acts only on lines where both agree. (In live testing a single reading once dropped a digit from an order
   number; that is why.) A check that does not match is read once more before a person is bothered.

@@ -43,10 +43,27 @@ across the top of the board, a "waiting for you" lane, and a HUMAN APPROVAL line
    type them in?" with one yes for all website orders, or yes and no per order;
 2. before Logger changes an order that is already booked (that yes also covers telling the customer it is done);
 3. before Responder tells a customer anything.
-A setting under the lanes, "Ask me before typing orders in: every time / only when something looks unusual",
-lets a planner who has come to trust the agents relax gate 1 for ordinary website orders (unusual means a
-pick-up less than six hours away, or more than one full load). It starts on "every time". Emailed and phoned
-orders, changes and anything told to a customer always wait for a yes.
+**Who decides: the settings page** (`/settings`, linked from the board; a two-way switch also sits under the
+lanes). Top: "Ask me every time" (the default: every gate above waits for a yes) or "Work on your own". Below,
+one line per kind of decision, each set to "Ask me" or "Go ahead after 8 seconds", grouped by what it touches:
+- *Changes a system:* type in a new order from the customer's website; type in an order that came by email;
+  type in an order that came by phone; change an order that is already booked.
+- *Reaches a customer:* mark an order confirmed on the customer's page; send an email to a customer.
+- *Reaches our own team:* nothing is built yet (a message to planners or drivers is planned); it will ask first.
+- *Never needs a yes:* looking and checking (Checker reading, Reviewer reading back). They change nothing.
+The top switch sets every line; each line can then be changed on its own (the board then says "A mix").
+The reasoning: whatever changes a system or reaches a customer or the team carries consequences, so it asks by
+default; a planner who has come to trust the agents can let chosen kinds go ahead.
+
+**The 8-second window.** For a decision set to "go ahead", the board shows a countdown card in the amber bar across the
+top ("Logger will type in order NV-70418 in 8… 7…") with one big **Stop**; the phone-sized page shows the same.
+If nobody presses Stop, the step goes ahead and the log prints `AUTO-APPROVED AFTER 8 s (NO OBJECTION)`. If
+someone presses Stop, it becomes an ordinary request waiting for a yes or no, and the log prints `STOPPED BY A
+PERSON`. The wait is kept by the program, never by asking the agent to wait: Logger's and Responder's runs are
+not started until the countdown has ended, and for a change the approval tool does not hand over the one-time
+code until then. A stopped countdown is never started again; switching a line back to "Ask me" stops countdowns
+of that kind that are running; after a restart no old countdown goes ahead. The log never says a person
+approved when a countdown did. The number of seconds is one config value (`AUTO_SECONDS`).
 Each gate is enforced by the program or the mock tool, not by asking the agent nicely: Logger and Responder runs
 are not started until the yes exists; the transport system refuses a change without a one-time code tied to the
 approved change; the outbox refuses any message that is not the approved one, word for word. After a no, the
@@ -121,7 +138,9 @@ supervisor code. Nothing was copied: no vendor name, logo, colour, screenshot or
   seconds, watch and replay links) and a feed of real events (actions, custom tool calls, typed answers, hand-offs,
   human approvals), with how many sessions are running against the limit of three.
 - **Yes/no pages** (`/order/<link>` for typing an order in, `/approve/<link>` for a change, `/reply/<link>` for
-  telling a customer): phone-sized, each with a "Next one waiting" link.
+  telling a customer): phone-sized, each with a "Next one waiting" link. While a countdown runs they show the
+  countdown and one Stop button instead.
+- **Settings** (`/settings`, this computer only): who decides, as described under "Who decides" above.
 - **Mock TMS** (`/tms/...`), **mock customer page** (`/portal/...`), **mock orders mailbox** (`/mail/...`) and
   **mock phone system** (`/calls/...`): what the agents operate.
 
@@ -159,6 +178,11 @@ supervisor code. Nothing was copied: no vendor name, logo, colour, screenshot or
 - **No duplicates, three ways:** look first; the TMS itself refuses a second order with the same customer reference
   (even when two saves land in the same instant); at most one retry.
 - **Proof never trusts the agent's "done":** different run, read-only sign-in, comparison in code.
+- **A reading that did not arrive is never taken as "nothing new".** Found live: Checker read two emails and
+  wrote a correct answer, but the form H made from it arrived empty, and the emails were by then marked as read.
+  Now the board keeps the agent's own written answer; if it names emails or calls that are not in the form, the
+  board reads the written answer itself and says so in the log, and anything it still cannot read goes to a
+  person as a card naming the email or call.
 - **One thing at a time per order:** an order is reserved from the first look to the last check, so two runs can
   never work on the same order together. "Start again" is refused while runs are going.
 - **Nothing stays "working" for ever:** every run has a step cap and a time cap; if our own program fails or is

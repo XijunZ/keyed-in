@@ -12,25 +12,9 @@ import db
 bp = Blueprint("mail", __name__, url_prefix="/mail")
 
 BASE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{{ title }} - Orders mailbox</title>
-<style>
-body{font-family:Arial,Helvetica,sans-serif;font-size:14px;background:#eef1f4;margin:0;color:#1d2733}
-#top{background:#3b3f8f;color:#fff;padding:10px 16px;font-size:17px}#top small{font-size:12px;color:#cfd2f5;margin-left:10px}
-#nav{background:#fff;border-bottom:1px solid #c9ced6;padding:7px 16px}#nav a{margin-right:16px;color:#3b3f8f}
-#main{background:#fff;margin:14px;padding:16px;border:1px solid #c9ced6}
-table.grid{border-collapse:collapse;width:100%}table.grid th,table.grid td{border-bottom:1px solid #dde1e7;padding:8px;text-align:left}
-table.grid th{background:#f3f4f8;font-size:12px}tr.unread td{font-weight:bold;background:#fbfbff}
-.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;background:#3b3f8f;color:#fff}
-.tag.read{background:#c9ced6;color:#444}
-.msg{white-space:pre-wrap;border:1px solid #dde1e7;background:#fcfcfd;padding:14px;margin-top:10px;font-size:15px;line-height:1.5}
-input[type=text],input[type=password]{font-size:14px;padding:5px;width:260px;border:1px solid #777}
-.btn{font-size:14px;padding:6px 14px;background:#f3f4f8;border:1px solid #3b3f8f;cursor:pointer;color:#1d2733;text-decoration:none}
-.err{background:#fde3e3;border:1px solid #b00;color:#900;padding:8px;margin-bottom:12px}
-.okmsg{background:#d5efd0;border:1px solid #2a7a2a;color:#1c5a1c;padding:8px;margin-bottom:12px}
-textarea{font:inherit;font-size:14px;padding:6px;width:640px;height:150px;border:1px solid #777}input.wide{width:640px}
-#foot{margin:14px;color:#667;font-size:12px}
-</style></head><body>
-<div id="top">Orders mailbox <small>{{ haulier }} &middot; webmail{% if user %} &middot; signed in as {{ user }}{% endif %}</small></div>
-{% if user %}<div id="nav"><a href="{{ url_for('mail.inbox') }}">Inbox</a><a href="{{ url_for('mail.sent') }}">Sent</a>{% if can_send %}<a href="{{ url_for('mail.compose') }}">New message</a>{% endif %}<a href="{{ url_for('mail.logout') }}">Sign out</a></div>{% endif %}
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="{{ url_for('static', filename='mock-mail.css') }}"></head><body class="pg-{{ 'inbox' if title == 'Inbox' else 'sent' if title == 'Sent' else 'compose' if title == 'New message' else 'read' }}">
+<div id="top"><svg class="mark" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg><span class="name">Orders mailbox</span> <small>{{ haulier }} &middot; webmail{% if user %} &middot; signed in as {{ user }}{% endif %}</small>{% if user %}<span class="decor avatar me" aria-hidden="true">{{ user[0]|upper }}</span>{% endif %}</div>
+{% if user %}<div id="nav"><a class="folder" href="{{ url_for('mail.inbox') }}"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1 3h6l1-3h5"/></svg>Inbox</a><a class="folder" href="{{ url_for('mail.sent') }}"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3L10 14"/><path d="M21 3l-7 18-4-7-7-4z"/></svg>Sent</a>{% if can_send %}<a class="compose" href="{{ url_for('mail.compose') }}"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New message</a>{% endif %}<a class="signout" href="{{ url_for('mail.logout') }}"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5H5v14h5"/><path d="M14 8l4 4-4 4M18 12H9"/></svg>Sign out</a></div>{% endif %}
 <div id="main">{{ body|safe }}</div>
 <div id="foot">Fictional demo mailbox with invented messages.</div></body></html>"""
 
@@ -70,10 +54,10 @@ def login():
             return redirect(target if ok else url_for("mail.inbox"))
         error = "Sign-in failed. Check the mailbox name and password."
     return page("Sign in", """
-<h2>Sign in to the orders mailbox</h2>{% if error %}<div class="err">{{ error }}</div>{% endif %}
+<div class="signin"><h2>Sign in to the orders mailbox</h2>{% if error %}<div class="err">{{ error }}</div>{% endif %}
 <form method="post"><input type="hidden" name="next" value="{{ next }}"><p><label for="username">Mailbox name</label><br><input type="text" id="username" name="username" autofocus></p>
 <p><label for="password">Password</label><br><input type="password" id="password" name="password"></p>
-<p><button class="btn" type="submit">Sign in</button></p></form>""", error=error, next=request.values.get("next", ""))
+<p><button class="btn primary" type="submit">Sign in</button></p></form></div>""", error=error, next=request.values.get("next", ""))
 
 
 @bp.route("/logout")
@@ -93,11 +77,11 @@ def inbox():
         m["when"] = _when(m["received"])
     unread = len([m for m in rows if m["unread"]])
     return page("Inbox", """
-<h2>Inbox</h2><p>{{ rows|length }} messages, {{ unread }} unread.</p>
-<table class="grid"><tr><th></th><th>From</th><th>Subject</th><th>Received</th><th></th></tr>
+<h2>Inbox</h2><p class="count">{{ rows|length }} messages, {{ unread }} unread.</p>
+<table class="grid list"><tr><th></th><th>From</th><th>Subject</th><th>Received</th><th></th></tr>
 {% for m in rows %}<tr class="{{ 'unread' if m.unread }}"><td><span class="tag {{ '' if m.unread else 'read' }}">{{ 'UNREAD' if m.unread else 'read' }}</span></td>
-<td>{{ m.sender_name }}</td><td>{{ m.subject }}</td><td>{{ m.when }}</td>
-<td><a href="{{ url_for('mail.message', mid=m.id) }}">Open {{ m.id }}</a></td></tr>
+<td class="who"><span class="decor avatar av-{{ m.sender_name[0]|lower }}" aria-hidden="true">{{ m.sender_name[0]|upper }}</span>{{ m.sender_name }}</td><td>{{ m.subject }}</td><td>{{ m.when }}</td>
+<td><a class="open" href="{{ url_for('mail.message', mid=m.id) }}">Open {{ m.id }}</a></td></tr>
 {% else %}<tr><td colspan="5">No messages.</td></tr>{% endfor %}</table>""", rows=rows, unread=unread)
 
 
@@ -109,9 +93,9 @@ def message(mid):
     db.run("UPDATE mail_messages SET unread=0 WHERE id=?", (mid,))   # opening a message marks it as read
     return page(m["subject"], """
 <p><a class="btn" href="{{ url_for('mail.inbox') }}">Back to inbox</a></p>
-<table class="grid" style="width:auto"><tr><th>Message ID</th><td>{{ m.id }}</td></tr><tr><th>From</th><td>{{ m.sender_name }} &lt;{{ m.sender_addr }}&gt;</td></tr>
+<div class="reader"><table class="grid head" style="width:auto"><tr><th>Message ID</th><td>{{ m.id }}</td></tr><tr><th>From</th><td>{{ m.sender_name }} &lt;{{ m.sender_addr }}&gt;</td></tr>
 <tr><th>Subject</th><td>{{ m.subject }}</td></tr><tr><th>Received</th><td>{{ when }}</td></tr></table>
-<div class="msg">{{ m.body }}</div>""", m=m, when=_when(m["received"]))
+<div class="msg">{{ m.body }}</div></div>""", m=m, when=_when(m["received"]))
 
 
 def _squash(text):
@@ -147,10 +131,10 @@ def compose():
                 return redirect(url_for("mail.sent", done=sid))
     return page("New message", """
 <h2>New message</h2>{% if error %}<div class="err">{{ error }}</div>{% endif %}
-<form method="post"><p><label for="to">To</label><br><input class="wide" type="text" id="to" name="to" value="{{ values.to }}"></p>
+<form method="post" class="composer"><p><label for="to">To</label><br><input class="wide" type="text" id="to" name="to" value="{{ values.to }}"></p>
 <p><label for="subject">Subject</label><br><input class="wide" type="text" id="subject" name="subject" value="{{ values.subject }}"></p>
 <p><label for="body">Message</label><br><textarea id="body" name="body">{{ values.body }}</textarea></p>
-<p><button class="btn" type="submit">Send message</button> <a href="{{ url_for('mail.inbox') }}">Cancel</a></p></form>""",
+<p><button class="btn primary" type="submit">Send message</button> <a class="cancel" href="{{ url_for('mail.inbox') }}">Cancel</a></p></form>""",
                 error=error, values=values)
 
 
@@ -161,10 +145,10 @@ def sent():
         m["when"] = _when(m["sent"])
     return page("Sent", """
 {% if done %}<div class="okmsg">Message {{ done }} sent.</div>{% endif %}
-<h2>Sent</h2><p>{{ rows|length }} messages sent.</p>
-<table class="grid"><tr><th>Message ID</th><th>To</th><th>Subject</th><th>Sent</th><th></th></tr>
+<h2>Sent</h2><p class="count">{{ rows|length }} messages sent.</p>
+<table class="grid list"><tr><th>Message ID</th><th>To</th><th>Subject</th><th>Sent</th><th></th></tr>
 {% for m in rows %}<tr><td>{{ m.id }}</td><td>{{ m.to_addr }}</td><td>{{ m.subject }}</td><td>{{ m.when }}</td>
-<td><a href="{{ url_for('mail.sent_message', sid=m.id) }}">Open {{ m.id }}</a></td></tr>
+<td><a class="open" href="{{ url_for('mail.sent_message', sid=m.id) }}">Open {{ m.id }}</a></td></tr>
 {% else %}<tr><td colspan="5">Nothing sent yet.</td></tr>{% endfor %}</table>""", rows=rows, done=request.args.get("done", ""))
 
 
@@ -175,9 +159,9 @@ def sent_message(sid):
         abort(404)
     return page(m["subject"], """
 <p><a class="btn" href="{{ url_for('mail.sent') }}">Back to sent</a></p>
-<table class="grid" style="width:auto"><tr><th>Message ID</th><td>{{ m.id }}</td></tr><tr><th>To</th><td>{{ m.to_addr }}</td></tr>
+<div class="reader"><table class="grid head" style="width:auto"><tr><th>Message ID</th><td>{{ m.id }}</td></tr><tr><th>To</th><td>{{ m.to_addr }}</td></tr>
 <tr><th>Subject</th><td>{{ m.subject }}</td></tr><tr><th>Sent</th><td>{{ when }}</td></tr></table>
-<div class="msg">{{ m.body }}</div>""", m=m, when=_when(m["sent"]))
+<div class="msg">{{ m.body }}</div></div>""", m=m, when=_when(m["sent"]))
 
 
 # --- Invented messages. `truth` is used ONLY by the practice runner (a script standing in for the agent):

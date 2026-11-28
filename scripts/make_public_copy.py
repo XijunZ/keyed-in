@@ -33,9 +33,10 @@ INCLUDE = [
     "scripts/live_check.py", "scripts/demo_run.py", "scripts/make_call_audio.py", "scripts/make_public_copy.py",
     "tests/test_local.py",
     "templates/desk.html", "templates/fragment.html", "templates/approve.html", "templates/reply.html",
-    "templates/ask.html", "templates/login.html",
+    "templates/ask.html", "templates/login.html", "templates/settings.html", "templates/countdown.html",
     "static/desk.css", "static/tokens.css", "static/favicon.svg", "static/favicon.ico", "static/logo.svg",
     "static/logo-reversed.svg", "static/logo-mark.svg",
+    "static/mock-tms.css", "static/mock-portal.css", "static/mock-mail.css", "static/mock-calls.css",
 ]
 LEFT_OUT = [
     (".env", "holds the H API key and the private passwords for the mock sites"),

@@ -35,32 +35,10 @@ PLANNING = {"Booked": "UNSCHEDULED", "Delivered": "EXECUTED - FINAL"}
 
 BASE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <title>{{ title }} - {{ tms }}</title>
-<style>
-body{font-family:Tahoma,Verdana,Arial,sans-serif;font-size:13px;background:#cfd6de;margin:0;color:#111}
-#top{background:#243b53;color:#fff;padding:6px 12px;font-weight:bold;font-size:15px}
-#top small{font-weight:normal;color:#c5d2e2;margin-left:10px;font-size:12px}
-#nav{background:#3e5c7e;padding:0 12px;font-size:13px}#nav a,#nav span{color:#fff;display:inline-block;padding:6px 12px;text-decoration:none;border-right:1px solid #5d7a9b}
-#nav span{color:#aebfd2}#crumb{background:#e9edf2;border-bottom:1px solid #9aa5b1;padding:4px 12px;font-size:12px;color:#444}
-#main{background:#fff;margin:10px;padding:12px;border:1px solid #8a97a6}
-h2{font-size:16px;margin:0 0 10px;color:#243b53}
-table.grid{border-collapse:collapse;width:100%;font-size:12px}table.grid th,table.grid td{border:1px solid #9aa5b1;padding:4px 6px;text-align:left;white-space:nowrap}
-table.grid th{background:#dfe6ee}table.grid tr:nth-child(even) td{background:#f5f7fa}
-fieldset{border:1px solid #9aa5b1;margin:0 0 10px;padding:8px 10px}legend{font-weight:bold;color:#243b53;padding:0 6px}
-table.form td{padding:3px 8px;vertical-align:middle}table.form td:first-child{width:250px;text-align:right;color:#333}
-input[type=text],input[type=password],select{font-size:13px;padding:3px;width:300px;border:1px solid #666;font-family:inherit}
-input[readonly]{background:#e8e8e8;color:#555}
-.btn{font-size:13px;padding:4px 14px;background:#dfe6ee;border:1px solid #555;cursor:pointer;text-decoration:none;color:#111;display:inline-block}
-.req{color:#b00}.err{background:#fde3e3;border:1px solid #b00;color:#900;padding:8px;margin-bottom:10px}
-.ok{background:#e2f6e2;border:1px solid #2a7a2a;color:#1c5a1c;padding:8px;margin-bottom:10px;font-size:15px}
-.ro{background:#fff6d6;border:1px solid #b99400;padding:6px;margin-bottom:10px}
-.tabs{border-bottom:1px solid #8a97a6;margin:10px 0}.tabs a{display:inline-block;padding:5px 12px;border:1px solid #8a97a6;border-bottom:0;background:#dfe6ee;color:#111;text-decoration:none;margin-right:2px}
-.tabs a.on{background:#fff;font-weight:bold;position:relative;top:1px}
-.toolbar{background:#e9edf2;border:1px solid #9aa5b1;padding:5px 8px;margin-bottom:8px}
-#foot{margin:10px;color:#555;font-size:11px}
-</style></head><body>
-<div id="top">{{ tms }} <small>Release 8.4.2 &middot; Domain: {{ haulier|upper|replace(' ', '_') }}{% if user %} &middot; User: {{ user|upper }} &middot; Role: {{ role|upper }}{% endif %}</small></div>
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="{{ url_for('static', filename='mock-tms.css') }}"></head><body>
+<div id="top"><span class="decor apps" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><g fill="#9fb3d1"><circle cx="3" cy="3" r="1.7"/><circle cx="9" cy="3" r="1.7"/><circle cx="15" cy="3" r="1.7"/><circle cx="3" cy="9" r="1.7"/><circle cx="9" cy="9" r="1.7"/><circle cx="15" cy="9" r="1.7"/><circle cx="3" cy="15" r="1.7"/><circle cx="9" cy="15" r="1.7"/><circle cx="15" cy="15" r="1.7"/></g></svg></span><svg class="logo" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="6" fill="#1f6feb"/><path d="M6 9h9v8H6zM15 12h3.5l2.5 2.5V17h-6z" fill="#fff"/><circle cx="9.5" cy="18" r="1.8" fill="#12233f" stroke="#fff" stroke-width="1"/><circle cx="17.5" cy="18" r="1.8" fill="#12233f" stroke="#fff" stroke-width="1"/></svg><span class="brand">{{ tms }}</span> <small>Release 8.4.2 &middot; Domain: {{ haulier|upper|replace(' ', '_') }}{% if user %} &middot; User: {{ user|upper }} &middot; Role: {{ role|upper }}{% endif %}</small>{% if user %}<span class="decor badge" aria-hidden="true">{{ user[:2]|upper }}</span>{% endif %}</div>
 {% if user %}<div id="nav"><a href="{{ url_for('tms.orders') }}">Order Management</a><span>Shipment Management</span><span>Fleet</span><span>Rates</span><span>Reports</span>
-<a href="{{ url_for('tms.logout') }}" style="float:right;border:0">Sign out</a></div>
+<a href="{{ url_for('tms.logout') }}" class="signout">Sign out</a></div>
 <div id="crumb">Order Management &rsaquo; Order Release &rsaquo; {{ title }}</div>{% endif %}
 <div id="main">{{ body|safe }}</div>
 <div id="foot">Fictional demo system with invented data.</div>
@@ -112,7 +90,7 @@ def login():
 <form method="post"><input type="hidden" name="next" value="{{ next }}">
 <table class="form"><tr><td><label for="username">User name</label></td><td><input type="text" id="username" name="username" autofocus></td></tr>
 <tr><td><label for="password">Password</label></td><td><input type="password" id="password" name="password"></td></tr>
-<tr><td></td><td><button class="btn" type="submit">Sign in</button></td></tr></table></form>""",
+<tr><td></td><td><button class="btn primary" type="submit">Sign in</button></td></tr></table></form>""",
                 error=error, next=request.values.get("next", ""))
 
 
@@ -139,16 +117,16 @@ def orders():
     return page("Results", """
 <h2>Order Release &ndash; Finder and Results</h2>
 <form method="get" class="toolbar"><label for="q">Order Release ID or Reference number</label>
-<input type="text" id="q" name="q" value="{{ term }}" style="width:170px">
-<label for="status">Planning status</label> <select id="status" name="status" style="width:170px"><option value="">(any)</option>
+<input type="text" id="q" name="q" value="{{ term }}" class="narrow">
+<label for="status">Planning status</label> <select id="status" name="status" class="narrow"><option value="">(any)</option>
 <option value="Booked" {{ 'selected' if status == 'Booked' }}>UNSCHEDULED</option><option value="Delivered" {{ 'selected' if status == 'Delivered' }}>EXECUTED - FINAL</option></select>
-<button class="btn" type="submit">Search</button> <a class="btn" href="{{ url_for('tms.orders') }}">Clear</a>
-{% if role == 'planner' %}<a class="btn" href="{{ url_for('tms.new_order') }}" style="float:right">New Order Release</a>{% endif %}</form>
-<table class="grid"><tr><th></th><th>Order Release ID</th><th>CUST_REF</th><th>Customer account</th><th>Source location</th><th>Destination location</th>
+<button class="btn primary" type="submit">Search</button> <a class="btn" href="{{ url_for('tms.orders') }}">Clear</a>
+{% if role == 'planner' %}<a class="btn primary right" href="{{ url_for('tms.new_order') }}">New Order Release</a>{% endif %}</form>
+<div class="decor gridbar" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 3h4v12H2zM7 3h4v12H7zM12 3h4v12h-4z" fill="none" stroke="#8a97ab" stroke-width="1.4"/></svg><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 4h14l-5.5 6v5l-3-1.5V10z" fill="none" stroke="#8a97ab" stroke-width="1.4" stroke-linejoin="round"/></svg><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v9M5.5 7.5 9 11l3.5-3.5M3 14.5h12" fill="none" stroke="#8a97ab" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M14.5 9A5.5 5.5 0 1 1 12.6 4.8M13 2v3.2H9.8" fill="none" stroke="#8a97ab" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><table class="grid results"><tr><th></th><th>Order Release ID</th><th>CUST_REF</th><th>Customer account</th><th>Source location</th><th>Destination location</th>
 <th>Early pickup</th><th>THU</th><th>Count</th><th>Planning status</th><th>Delivered status</th></tr>
-{% for o in rows %}<tr><td><input type="checkbox" name="sel" value="{{ o.ref }}"></td><td><a href="{{ url_for('tms.order', ref=o.ref) }}">{{ o.ref }}</a></td><td>{{ o.customer_ref }}</td><td>{{ o.account }}</td>
+{% for o in rows %}<tr><td><input type="checkbox" name="sel" value="{{ o.ref }}"></td><td class="id"><a href="{{ url_for('tms.order', ref=o.ref) }}">{{ o.ref }}</a></td><td>{{ o.customer_ref }}</td><td>{{ o.account }}</td>
 <td>{{ o.collection_site }}</td><td>{{ o.delivery_site }}</td><td>{{ o.collection_date }} {{ o.collection_time }}</td><td>PALLET</td>
-<td>{{ o.pallets }}</td><td>{{ o.planning }}</td><td>{{ 'COMPLETED' if o.status == 'Delivered' else 'NOT_STARTED' }}</td></tr>
+<td>{{ o.pallets }}</td><td><span class="chip {{ 'chip-done' if o.status == 'Delivered' else 'chip-open' }}">{{ o.planning }}</span></td><td><span class="chip {{ 'chip-done' if o.status == 'Delivered' else 'chip-idle' }}">{{ 'COMPLETED' if o.status == 'Delivered' else 'NOT_STARTED' }}</span></td></tr>
 {% else %}<tr><td colspan="11">No records found{% if term %} for "{{ term }}"{% endif %}.</td></tr>{% endfor %}</table>
 <p>{{ rows|length }} record{{ 's' if rows|length != 1 }} &middot; Page 1 of 1</p>""", rows=rows, term=term, status=status)
 
@@ -190,8 +168,8 @@ FORM = """
 <tr><td><label for="supervisor_code">Supervisor code <span class="req">*</span></label></td>
 <td><input type="text" id="supervisor_code" name="supervisor_code" value="" autocomplete="off"> <small>Changes to a released order are refused without a valid supervisor code.</small></td></tr>
 </table></fieldset>{% endif %}
-<div class="toolbar"><button class="btn" type="submit">{{ 'Save change' if amend else 'Finished' }}</button>
-<a class="btn" href="{{ cancel }}">Cancel</a> <span class="req">*</span> required</div></form>"""
+<div class="toolbar"><button class="btn primary" type="submit">{{ 'Save change' if amend else 'Finished' }}</button>
+<a class="btn" href="{{ cancel }}">Cancel</a> <span class="reqnote"><span class="req">*</span> required</span></div></form>"""
 
 
 def _same(a, b):
@@ -249,16 +227,16 @@ def order(ref):
 <a class="btn" href="{{ url_for('tms.orders') }}">Back to results</a></div>
 <div class="tabs"><a class="{{ 'on' if tab == 'summary' }}" href="?tab=summary">Summary</a><a class="{{ 'on' if tab == 'audit' }}" href="?tab=audit">Audit trail ({{ audit|length }})</a></div>
 {% if tab == 'audit' %}
-<table class="grid" style="width:auto"><tr><th>When</th><th>User</th><th>Action</th><th>Detail</th></tr>
+<table class="grid audit"><tr><th>When</th><th>User</th><th>Action</th><th>Detail</th></tr>
 {% for a in audit %}<tr><td>{{ a.when }}</td><td>{{ a.user|upper }}</td><td>{{ a.action|upper }}</td><td>{{ a.detail }}</td></tr>{% endfor %}</table>
 {% else %}
-<table class="grid" style="width:auto">
+<table class="grid kv">
 <tr><th>Order Release ID</th><td>{{ o.ref }}</td></tr>
 <tr><th>Order type</th><td>STANDARD_ROAD</td></tr>
 {% for key, label, s in fields %}<tr><th>{{ label.split(' (DD')[0].split(' (HH')[0] }}</th><td>{{ o[key] }}</td></tr>{% endfor %}
 <tr><th>Transport handling unit</th><td>PALLET</td></tr>
-<tr><th>Planning status</th><td>{{ planning }}</td></tr>
-<tr><th>Delivered status</th><td>{{ 'COMPLETED' if o.status == 'Delivered' else 'NOT_STARTED' }}</td></tr></table>
+<tr><th>Planning status</th><td><span class="chip {{ 'chip-done' if o.status == 'Delivered' else 'chip-open' }}">{{ planning }}</span></td></tr>
+<tr><th>Delivered status</th><td><span class="chip {{ 'chip-done' if o.status == 'Delivered' else 'chip-idle' }}">{{ 'COMPLETED' if o.status == 'Delivered' else 'NOT_STARTED' }}</span></td></tr></table>
 {% endif %}""", o=o, audit=audit, saved=request.args.get("saved", ""), tab=tab,
                 planning=PLANNING.get(o["status"], o["status"]))
 

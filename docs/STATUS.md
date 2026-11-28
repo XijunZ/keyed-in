@@ -1,15 +1,46 @@
 # Status
 
-Last updated: 13:45 GMT, Sat 28 Nov 2026
+Last updated: 14:32 GMT, Sat 28 Nov 2026
 
 ## In one paragraph
 Four computer-use agents (Checker, Logger, Reviewer, Responder), each its own H Agents API session, work four
-mock websites through a temporary public address; the board passes work between them and **stops for a person's
-yes before anything is typed, changed or sent**. Everything in the "live" tables below has run on the real H
-agent today. 178 live agent runs in all: 172 finished; 5 were stopped by us on purpose; 1 ended with an answer
-our own check wrongly rejected (an empty mailbox reported without its empty list; now accepted). Of the 172,
-three gave a wrong or oddly packed answer (one dropped digit, two read-backs with three values in one field);
-all three were caught before any harm and are now guarded.
+mock websites through a temporary public address; the board passes work between them. **You choose who
+decides** (the Settings page): by default the board stops for a person's yes before anything is typed, changed
+or sent ("Ask me every time"); in "Work on your own" each of those steps shows an 8-second countdown with a
+Stop button and goes ahead if nobody stops it. Both modes ran live today on the real H agent. Live agent runs today: 240 in all; 230 finished; 9 were stopped by us on purpose; 1 ended with an answer our own check wrongly rejected. Of the finished ones, three gave a wrong or oddly packed answer early in the day (caught and guarded), and since 14:01 the mailbox reading's answer has arrived damaged five times out of five (see "Found in live runs and fixed"): the board now recovers it or asks a person, and never takes it as "no new emails".
+
+## Recording the video: which mode, the first screen, and two minutes
+**Record in "Work on your own".** The board is left at a clean start in that mode.
+**First screen:** http://localhost:5057 on this Mac. Top: the dark header with "Settings". Left: "What is
+happening now" with the big button; the four agent lanes; under them the line "**Work on your own.** Each step
+waits 8 seconds so you can stop it, then goes ahead." with the two-way switch; then the orders. Right: "H Company
+agents at work". To show the choice itself, open **Settings** first (five seconds): the two-way switch, the lines
+grouped by "Changes a system / Reaches a customer / Reaches our own team", and "Never needs a yes".
+
+**Two minutes, live, in "Work on your own"** (timings from the 14:05 rehearsal):
+| Clock | What to do | What appears |
+|---|---|---|
+| 0:00 | Press **Look for new orders and do them** | Three Checker sessions start; live browser pictures on the right. |
+| 0:45 | Watch | The amber bar: "Working on its own" with three countdown cards, "Logger will type in order NV-70418 in 8… 7…", each with **Stop**. Nothing has been typed. |
+| 0:53 | Watch, then press **Stop** on the card for the emailed order HT-4471 (it appears as the first three run out; you have 8 seconds) | The three website orders: log `AUTO-APPROVED AFTER 8 s (NO OBJECTION)` three times, Reviewer starts looking first. HT-4471: its card leaves the countdown bar, a second amber bar says "Waiting for your yes: 1 thing", log `STOPPED BY A PERSON`. |
+| 1:00 | Watch | Lanes turn blue; the browser pictures on the right move: Reviewer looks first, then Logger starts typing at about 1:36. |
+| 1:00 to 1:30 | On HT-4471 open **Something is not right? Correct it before saying yes**, change the pick-up place to "Harbwick Tiles Yard 2, Kettering", press yes | Log: `HUMAN APPROVAL GIVEN ... with 1 correction`; the lesson appears under "What I have learned". |
+| 1:36 to 2:00 | Watch Logger type in its cloud browser (right-hand pictures or a "Watch it work" link) | Typing in is under way. |
+After the two minutes, with nobody touching anything (rehearsal times): the orders are typed in by 4:38, read
+back by 5:51, and each customer is told after another 8-second countdown (4:13 to 6:06; the email by 7:45).
+The whole demo, with the phoned order and a customer's change, took 15 min 30 s.
+For the 60 to 90 second video, record the whole run once and speed it up; the countdown cards and the right-hand
+log are the footage to keep at normal speed.
+
+**Know before you record:** the emailed order arrives through a recovery step (see "Blockers" at the end), and a
+card about email M-1002 may appear under "Needs a person"; neither stops anything.
+
+**If something must wait for the slot (staged):** let it run until the "Responder will tell ..." countdowns
+show, press **Stop all**: those requests then wait with no time limit. In the slot press **Yes, tell all 3
+customers**; the customer's page shows CONFIRMED in under a minute.
+
+**To show "Ask me every time" instead:** press that switch under the lanes, then **Start again** and the big
+button; the amber "Waiting for your yes: 4 things" bar appears at about one minute (see the next section).
 
 ## Approval comes first (changed at 13:20 after the owner's feedback)
 **What a person saw before:** pressing the big button made the agents type every website order straight into
@@ -23,19 +54,46 @@ browser tab's title shows "(4) Waiting for your yes", and the technical log show
 capitals. Each order also has its own yes and no, and its own phone-sized page with a "Next one waiting" link.
 After a no the order stays on the board marked "You said no. Nothing was typed in" (with "Type it in after
 all"), and the log shows "HUMAN APPROVAL REFUSED ... Nothing was typed in."
-**The setting,** shown under the lanes: "Ask me before typing orders in: every time / only when something looks
-unusual" (unusual means a pick-up less than six hours away or more than one full load). It starts on "every time".
-Changes to booked orders and anything told to a customer always wait for a yes, whatever the setting.
+**The setting** is now a whole page: see "Who decides" below. It starts on "Ask me every time".
 **The four yes gates, all run live:** before an order is typed in (website, email or phone); before a booked order
 is changed; before a customer is told anything. In the rehearsal below, 0 orders had been typed when the first
 request appeared.
+
+## Who decides: the settings page and the 8-second window (built 13:50 to 14:10, after the owner's request)
+- **Settings page** (`/settings`, linked from the board's header and from the line under the lanes; this computer
+  only, not reachable through the public address). At the top a two-way switch: **Ask me every time** (the
+  default, the behaviour described above) or **Work on your own**. Below it one line per kind of decision, each
+  "Ask me" or "Go ahead after 8 seconds", grouped by what it touches:
+  *Changes a system* (type in a new order from the website; type in an emailed order; type in a phoned order;
+  change a booked order), *Reaches a customer* (mark an order confirmed on the customer's page; send an email),
+  *Reaches our own team* (nothing built yet: shown as planned, will ask first). A last panel says what **never
+  needs a yes**: looking and checking (Checker reading, Reviewer reading back). The top switch sets every line;
+  each line can then be changed on its own, and the board then says "A mix". The same two-way switch also sits
+  on the board under the lanes, so the mode can be changed without leaving the board. "Start again" keeps the
+  chosen settings.
+- **The 8-second window.** In "Work on your own", each step that is set to go ahead shows a countdown card in the
+  amber bar across the top of the board: "Logger will type in order NV-70418 in 8… 7…" with a big **Stop** (and
+  "Stop all" when several run at once). The order's own row shows "Going ahead by itself in a few seconds,
+  unless you stop it" with its own Stop; the phone-sized page shows a large countdown and one Stop button.
+  If nobody stops it, the step goes ahead and the log prints `AUTO-APPROVED AFTER 8 s (NO OBJECTION)`.
+  If someone presses Stop, it becomes an ordinary request in the amber "Waiting for your yes" bar and the log
+  prints `STOPPED BY A PERSON`. The log never says "HUMAN APPROVAL GIVEN" for a step a countdown let through.
+- **How the wait is kept.** By the program, not by asking the agent to wait: Logger's and Responder's sessions
+  are not started until the countdown has ended; for a change to a booked order, the approval tool does not
+  hand the one-time code to the session until then. A stopped countdown is never started again by a later look;
+  switching a line back to "Ask me" stops countdowns of that kind that are running; after a restart no old
+  countdown goes ahead. The number of seconds is one config value, `AUTO_SECONDS` (default 8).
+- **Why these lines:** the owner's rule is that whatever changes a system, reaches a customer, or reaches the
+  team carries consequences and so asks by default. "Work on your own" is the planner choosing to let them go.
 
 ## Extras: what is live, what is a stand-in, what is only "next"
 Use these words in the deck and the video.
 
 | Extra | State | Say it like this |
 |---|---|---|
-| A yes before anything is typed, changed or sent | **Live.** Four gates, all run on the real agent; the first appears about a minute after the big button. A setting chooses "every time" or "only when something looks unusual". | "Nothing is typed, changed or sent until you say yes." |
+| A yes before anything is typed, changed or sent | **Live.** Four gates, all run on the real agent; the first appears about a minute after the big button. This is the default ("Ask me every time"). | "Nothing is typed, changed or sent until you say yes." |
+| "Work on your own" with an 8-second Stop window | **Live.** Run on the real agent from a clean start (see the rehearsal below): countdowns for typing in, for telling the customer, and for a change. One countdown was stopped and then answered by a person. | "It can work on its own. Every step that changes something waits 8 seconds, and one press stops it." Do not say a person approved those steps: the log says AUTO-APPROVED, NO OBJECTION. |
+| Settings page: choose per kind of decision | **Live** (it is a page of this program, no agent involved). | "You choose what it may do on its own, line by line." |
 | Orders by email | **Live.** Run on the real agent five times. | "Checker reads the shared orders mailbox on screen. You say yes before an emailed order is typed in." |
 | Orders by phone, with ElevenLabs | **Live, including the real speech-to-text call.** One recorded call (made-up, spoken by a standard pre-made ElevenLabs computer voice, 24 seconds, with a greeting, a correction and a spelled-out reference) is turned into text by ElevenLabs speech-to-text and shown on a mock phone-system page with a play button; Checker reads it on screen. Run live three times: once with a stand-in text, twice with the real speech-to-text, the last one end to end. | "A recorded call is turned into text by ElevenLabs, and Checker reads it like a person would." Do not say it listens to live calls: it is one recorded demo call. Without a key the page uses a stand-in text and says so. |
 | Telling the customer | **Live.** Confirmation on the customer's page (eleven times) and the approved email from the mock outbox (three times). Only after a yes. | "Responder tells the customer after your yes." The email goes from a mock outbox, not a real mail system. |
@@ -45,10 +103,56 @@ Use these words in the deck and the video.
 | Reviewer's verdicts page ("Reviewer is right / wrong, here is why") | **Next. Not built.** Shown as a "next" card. Reviewer's verdicts themselves are live (in the order list and the technical log). | "Next." |
 | Learning from a "no" with a reason, or an overruled verdict | **Next. Not built.** | "Next." |
 | Support-desk tickets as a way in | **Next. Not built.** | "Next." |
-| Passwords in H's vault | **Next. Not built.** | "Next." |
+| Passwords in H's vault | **Next. Not built, not tried live.** A one-run check is written (`scripts/vault_check.py` in the working folder) but was never run: the time went on the mailbox reading. The agents are still given the mock sites' passwords in their instructions. | "Next." |
 | Message to planners and drivers; accounts package; another transport system | **Planned.** Static labels in the Connections panel only. | "Planned." |
 
-## Final rehearsal with approval first: the whole demo from a clean start, hands-free (13:24 to 13:39 GMT)
+## Live rehearsal in "Work on your own": the whole demo from a clean start (14:05 to 14:21 GMT)
+Script: `scripts/demo_run.py` (it presses the same buttons a person would; it pressed Stop once, to show a
+person stepping in). This run was also the first live run on the mock sites' new look (restyled by another
+session at 14:03 and loaded at the 14:05 restart). 35 agent runs, all completed, 15 minutes 30 seconds in all. One part went wrong and was caught (the second email, below).
+| Clock | What happened | Result |
+|---|---|---|
+| 0:00 | Big button: Checker looks (two page readers and a mailbox reader) | Three sessions at once. |
+| 0:45 | **First thing the person meets: three countdown cards**, "Logger will type in order NV-70418 in 8…", each with Stop | **0 orders typed while the countdowns ran.** |
+| 0:53 | Nobody stopped them: `AUTO-APPROVED AFTER 8 s (NO OBJECTION)` three times | Reviewer's three "look first" sessions started 8.0 s after the cards appeared, not before. |
+| 0:53 | The emailed order's countdown appears; **Stop pressed**: `STOPPED BY A PERSON` | It became an ordinary request. Then yes with the pick-up place corrected: `HUMAN APPROVAL GIVEN ... with 1 correction`; the correction became a rule. |
+| 1:36 to 4:38 | Logger types the four orders in (14 to 15 steps, 86 to 94 s each) | All saved first time. |
+| 3:10 to 5:51 | Reviewer reads each back with the read-only sign-in | All four matched on every field. |
+| 4:13 to 6:06 | For each website order: "Responder will tell Norvane Provisions ..." countdown, 8 s, nobody stopped it; Responder confirms on the customer's page | Three customers' orders marked CONFIRMED with the job number. |
+| 5:51 to 7:45 | Emailed order: countdown, Responder sends the approved email, Reviewer reads it back | "The sent email says what was approved." |
+| 7:46 to 8:42 | A second email arrives; Checker looks | **Went wrong, and was caught:** the form made from Checker's answer arrived empty again, and this time the recovery could not read the agent's wording (it named the email in a heading). The board put a card in front of a person, "Read email M-1003 yourself: Checker opened it but its answer was lost". Nothing was silently dropped, but that order was not typed in. Checker's own written answer shows it had applied the learned pick-up place. Fixed afterwards (see "Found in live runs and fixed"). |
+| 8:31 to 9:36 | A customer phones in an order: ElevenLabs speech-to-text, Checker reads the phone page | Correct order HT-4491. |
+| 9:36 to 11:50 | Countdown for the phoned order, 8 s, nobody stopped it; Reviewer looks first; Logger types it in | Saved first time (14 steps, 86 s). |
+| 11:38 | A customer changes a finished job (pressed while the phoned order was still being typed, to save time); Checker looks | Both readers agreed on the change to NV-70420. |
+| 12:32 to 13:44 | Logger opens the booked order and asks through the approval tool at 12:59. **The program holds the tool for 8.0 s.** Nobody stops it: `AUTO-APPROVED AFTER 8 s (NO OBJECTION)`; only then is the one-time code handed over and the change saved | 10 steps, 72 s including the hold. |
+| 13:44 to 15:30 | Reviewer reads the change back; Responder marks the customer's page again (covered by the change's countdown) | Matched on every field; customer told again. |
+| 12:27 to 15:30 | Phoned order: read back matched; countdown for its email, 8 s, nobody stopped it; Responder sent the approved email; Reviewer read it back | "The sent email says what was approved." |
+The part after 9:36 was driven by hand with the same buttons, because the script was waiting for the second
+emailed order that never came. In the log for the whole run: 11 × `WORKING ON ITS OWN`, 10 × `AUTO-APPROVED
+AFTER 8 s (NO OBJECTION)`, 1 × `STOPPED BY A PERSON`, 1 × `HUMAN APPROVAL GIVEN` (the stopped order), and no
+"HUMAN APPROVAL" line for any step a countdown let through.
+
+**What the hold looks like in the numbers** (seconds from a card appearing to its step starting):
+typing in: 8.3, 8.3, 8.3 and 8.1 s; telling a customer: 8.3, 8.1 and 8.2 s, plus 17.2 and 19.8 s for two that
+then queued for a free session (three run at once); the change: 8.0 s between the agent calling the approval tool
+and the tool handing over its code. None started early. The stopped one never started by itself.
+
+## Short live run in "Ask me every time" (14:27 to 14:32 GMT)
+On the final code, from a clean start (`scripts/demo_run.py ask`), on the mock sites' newest look.
+| Clock | What happened | Result |
+|---|---|---|
+| 0:00 | Start again, switch on "Ask me every time", big button: Checker looks | Three sessions at once. |
+| 0:59 | **First thing the person meets:** the amber bar, "Waiting for your yes": three website orders and the emailed order | **0 orders typed.** `HUMAN APPROVAL ASKED` four times in the log. |
+| 0:59 | The mailbox reading | The form arrived empty again (the fifth time today). The board recovered the emailed order HT-4471 from Checker's own written answer by itself, and put a card in front of a person for the other email, M-1002, which Checker had opened but not reported (it is not an order). |
+| 0:59 | **Yes** to NV-70418, **No** to NV-70419 | NV-70419: "You said no. Nothing was typed in"; it was not typed. |
+| 0:59 to 1:39 | Reviewer looks first | Not in the TMS. |
+| 1:39 to 3:12 | Logger types NV-70418 in | 13 steps, 92 s; saved as CW-10413. |
+| 3:12 to 4:00 | Reviewer reads it back | Match on every field. The board then asked: "Shall I tell the customer?" |
+| 4:00 to 4:54 | **Yes, tell them**; Responder confirms on the customer's page | The customer was told. |
+All 7 runs completed.
+An earlier attempt at 14:21 was stopped at its first look: that is the fourth mailbox failure described under "Found in live runs and fixed" (its three website orders were also waiting for a yes, with nothing typed).
+
+## Earlier rehearsal with approval first: the whole demo from a clean start, hands-free (13:24 to 13:39 GMT)
 30 agent runs, 15 minutes 4 seconds in all. Script: `scripts/demo_run.py` (it answers the yes requests itself).
 | Part | Real time | Result |
 |---|---|---|
@@ -149,6 +253,21 @@ A cloud browser takes 21 to 28 seconds to start; after that each step takes abou
   answer field. The email was right; the check failed safe and asked a person. Now the check unpacks that form,
   reads once more before bothering a person (that second read saved the 13:24 rehearsal), and the answer shape now
   says what goes in each field.
+- **The mailbox reading's answer lost on the way (from 14:01; guarded step by step until 14:27).** Until 13:33
+  every mailbox reading with emails in it arrived correctly. From 14:01 it went wrong four times out of four,
+  each time after Checker had opened and read the emails properly:
+  14:01, the form H makes from the agent's answer arrived empty and the board took it as "no new emails"
+  (silently; the emails were by then marked read); 14:06, the same, but the new recovery read the agent's own
+  written answer and the order came back by itself; 14:14, the same again with a wording the recovery could not
+  read, so a card asked a person to read that email; 14:22 (with the form's list made compulsory, as a test),
+  the agent wrote no answer at all and the form arrived with one invented item.
+  **We do not know the cause.** What we changed at 13:40 (letting the form's list be missing) is the suspect
+  for the first three, but putting it back produced the fourth. What is in place now: the form alone is never
+  trusted. The board compares it with the agent's own written answer and with the emails the agent opened;
+  it recovers what it can from the written answer (both wordings seen live are covered by local checks) and
+  says so in the log (`ANSWER DID NOT FIT THE FORM ... recovered`); every email that was opened but did not
+  come back as a proper reading goes to a person as a card naming it. The same guard is on the phone reading.
+  The phone reading itself arrived correctly at 14:15.
 - **"Interrupted" label.** Our clean-up stopped sessions a second before they closed themselves, so H's own view
   labels five early runs "Interrupted" although their work was done. Later runs close normally.
 - Sign-in wasted steps (wording fixed); slow to notice a finished run (polling 20s, now 3s); two saves at once
@@ -164,12 +283,29 @@ cards when a change was not made; private passwords for the mock sites; `require
 button; the technical side labelled as not needed by the planner; "job number" instead of "saved as"; a
 public-record link beside every replay; fresh-history public copy.
 
-## Works locally only (practice mode: a script fills the forms; 142 checks in `tests/test_local.py`)
+## Works locally only (practice mode: a script fills the forms; 175 checks in `tests/test_local.py`)
+- Countdown edge cases: Stop from the phone page; switching back to "Ask me" stops a running countdown; no
+  countdown goes ahead after a restart; a stopped countdown is not started again by a later look; one line
+  changed on its own ("A mix"). (The countdowns themselves, and one Stop, ran live.)
+- A reading whose answer cannot be read at all puts a card in front of a person.
 - "Handed to a person" after an order will not save (one retry, then the list). Approval time-out.
 - A change beyond what was approved is refused by the TMS; an email that was not approved is refused by the outbox.
 - Misread guards (dropped digit, missing row, proof misread).
 
 ## Not verified, and open points for the owner
+- **The last code changes after the 14:05 rehearsal** ran in local checks and in the short "Ask me every time"
+  run, not in a second full "Work on your own" run: the wider recovery of a lost answer; the answer forms asking
+  for their list again; two spoken lines and the phone-page headings worded for "Work on your own"; the link
+  from the countdown bar to the phone-sized page; the countdown bar in amber.
+- **The mock sites' new look** is another session's work. The version loaded at 14:05 ran live in the 14:05
+  rehearsal (every flow). That session went on editing until about 14:16; the newer version is what runs now
+  (second pass: small decorative icons and initials). It ran live only in the short run below
+  (customer page read by two readers, mailbox opened, sign-ins). Not run live on the second pass: the phone
+  page, sending an email, changing an order. The first-pass copies are in that session's scratch folder.
+- **Passwords in H's vault.** Not done. The SDK has what is needed (an H-hosted vault, items with a web address and
+  values, `vault_id` on the agent's browser) and `scripts/vault_check.py` is written to try one read-only
+  sign-in with no password in the instructions, but it has **not been run**: no vault was created, nothing is
+  switched on, and the "Passwords in a vault" card on the board still says "next".
 - **Replay ("watch") links for someone not signed in to H.** Sessions are shared and their public records open
   without a sign-in (checked); H's documentation says sharing makes the Agent View link public, but that page was
   only viewed signed in. One check in a private browser window would settle it. The "record" links are the fallback.
@@ -197,14 +333,24 @@ public-record link beside every replay; fresh-history public copy.
 ## How to run and how to demo
 - Run guide: `README.md`. The app is running now at http://localhost:5057 in live mode.
 - "Start again" (in "Pretend to be the customer") puts everything back to the start in under a second.
-- Demo order that works (the whole of it run live from a clean start at 13:24): **Start again** → **Look for
-  new orders and do them** → the amber bar appears: **Yes, type in all 3** (or yes and no one by one, or on the
-  phone-sized page) → answer "Shall I tell the customer?" the same way → for the emailed order open **Something is
-  not right? Correct it before saying yes**, change the pick-up place, say yes → **A customer phones in an order**:
-  play the call on the phone page, see the ElevenLabs text, Checker reads it and the order arrives already
-  corrected, marked "Learned from you" → **Customer changes a finished job**, the big button again, say yes.
+- Demo order that works in "Work on your own" (run live from a clean start at 14:05): **Start again** → **Look
+  for new orders and do them** → the countdown cards appear; press **Stop** on the emailed order, let the others
+  run out → on the emailed order open **Something is not right? Correct it before saying yes**, change the
+  pick-up place, say yes → watch the orders being typed in, read back, and the customers told after their own
+  countdowns → **A customer phones in an order**: play the call on the phone page, see the ElevenLabs text,
+  Checker reads it and the order goes through its countdowns → **Customer changes a finished job**, the big
+  button again: the change gets its own countdown.
+- The same order in "Ask me every time" (run live from a clean start at 13:24): as above, but each step waits in
+  the amber bar for **Yes** (one yes for all three website orders, or one by one, or on the phone-sized page).
 - For a short video: record once and speed it up. The right-hand panel (live browser pictures, the event feed)
   and the "watch" links are the best footage of the agents working.
 
 ## Blockers
-- None.
+- None that stops the recording.
+- **The one thing to know before recording:** since 14:01 the answer of the mailbox reading has arrived damaged
+  every time (five of five). The board now recovers the emailed order by itself (it did at 14:06 and at 14:28)
+  or puts a card in front of a person, so the emailed order HT-4471 should still appear about a minute after the
+  big button; if it does not, look under "Needs a person" for a card naming the email. A second card may show
+  there, "Look at email M-1002 yourself: Checker opened it but did not report what it was": that email is not
+  an order, and the card is the board refusing to drop anything quietly. The website orders, the phone call and
+  the change to a booked order do not depend on the mailbox.

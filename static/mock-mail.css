@@ -1,0 +1,129 @@
+/* Look of the mock orders mailbox (fictional webmail). Appearance only. */
+*{box-sizing:border-box}
+html{font-size:16px}
+body{margin:0;min-height:100vh;background:#f3f4f8;color:#1c1f33;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.45;
+  display:grid;grid-template-columns:1fr;grid-template-rows:auto 1fr auto}
+body:has(#nav){grid-template-columns:208px minmax(0,1fr)}
+a{color:#4338ca}
+
+/* top bar */
+#top{grid-column:1/-1;background:#3730a3;color:#fff;padding:12px 20px;font-size:19px;font-weight:600;
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#top .mark{background:#fff;color:#3730a3;border-radius:7px;padding:3px;flex:none}
+#top small{font-size:15px;font-weight:400;color:#dcdcfb;margin-left:8px}
+
+/* folder list */
+#nav{grid-column:1;grid-row:2/4;background:#fff;border-right:1px solid #d9dbe7;padding:16px 12px;
+  display:flex;flex-direction:column;gap:4px}
+#nav a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;color:#1c1f33;
+  text-decoration:none;font-size:16px;font-weight:500}
+#nav a .ico{color:#4f46e5;flex:none}
+#nav a.folder{background:#f3f4f8}
+#nav a.compose{background:#4f46e5;color:#fff;font-weight:600;margin-top:12px;justify-content:center;
+  border:1px solid #3730a3}
+#nav a.compose .ico{color:#fff}
+#nav a.signout{margin-top:28px;border:1px solid #d9dbe7;color:#3c4058}
+#nav a.signout .ico{color:#6b7090}
+
+/* content */
+#main{grid-column:1;background:#fff;margin:20px;padding:22px 24px;border:1px solid #d9dbe7;border-radius:12px;
+  align-self:start;min-width:0}
+body:has(#nav) #main{grid-column:2}
+#foot{grid-column:1;margin:0 20px 16px;color:#5b5f78;font-size:15px}
+body:has(#nav) #foot{grid-column:2}
+h2{margin:0 0 6px;font-size:24px;font-weight:650;color:#1c1f33}
+p{margin:10px 0}
+p.count{color:#4b4f68;margin:0 0 14px}
+
+/* tables */
+table.grid{border-collapse:collapse;width:100%;font-size:15px}
+table.grid th,table.grid td{border-bottom:1px solid #e4e6ef;padding:12px 10px;text-align:left;vertical-align:middle}
+table.grid th{background:#f3f4f8;font-size:15px;font-weight:600;color:#3c4058}
+table.list{border:1px solid #e4e6ef}
+table.list td{color:#4b4f68}
+table.list tr.unread td{font-weight:700;color:#1c1f33;background:#f5f4ff}
+table.list tr.unread td:first-child{box-shadow:inset 4px 0 0 #4f46e5}
+table.list td:last-child{white-space:nowrap;text-align:right}
+.tag{display:inline-block;font-size:15px;font-weight:700;padding:2px 10px;border-radius:999px;background:#4f46e5;color:#fff}
+.tag.read{background:#e4e6ef;color:#4b4f68;font-weight:500}
+a.open{display:inline-block;padding:6px 12px;border:1px solid #4f46e5;border-radius:8px;background:#fff;
+  color:#3730a3;font-weight:600;text-decoration:underline}
+
+/* reading pane */
+.reader{border:1px solid #d9dbe7;border-radius:10px;margin-top:14px;overflow:hidden}
+table.head{width:100% !important;background:#f8f8fc}
+table.head th{width:130px;background:#f8f8fc;color:#4b4f68;font-weight:600;padding:9px 16px}
+table.head td{padding:9px 16px;color:#1c1f33}
+.msg{white-space:pre-wrap;background:#fff;padding:20px 22px;font-size:16px;line-height:1.6;color:#1c1f33}
+
+/* forms and buttons */
+label{font-weight:600;color:#2a2d45;font-size:15px}
+input[type=text],input[type=password],textarea{font:inherit;font-size:16px;padding:9px 11px;width:300px;max-width:100%;
+  border:1px solid #8b8fa8;border-radius:8px;background:#fff;color:#1c1f33;margin-top:5px}
+input[type=text]:focus,input[type=password]:focus,textarea:focus{outline:3px solid #c7c5fb;border-color:#4f46e5}
+input.wide,textarea{width:100%;max-width:720px}
+textarea{height:190px;line-height:1.5;display:block}
+.btn{display:inline-block;font:inherit;font-size:16px;font-weight:600;padding:9px 18px;background:#fff;
+  border:1px solid #4f46e5;border-radius:8px;cursor:pointer;color:#3730a3;text-decoration:none}
+.btn.primary{background:#4f46e5;color:#fff;border-color:#3730a3}
+a.cancel{margin-left:14px}
+.composer{max-width:720px}
+
+/* banners */
+.err{background:#fde8e8;border:2px solid #b91c1c;color:#8a1212;padding:12px 14px;margin-bottom:14px;border-radius:8px;
+  font-weight:600;font-size:16px}
+.okmsg{background:#dcf5dc;border:2px solid #1f7a2e;color:#165a22;padding:12px 14px;margin-bottom:14px;border-radius:8px;
+  font-weight:600;font-size:16px}
+
+/* signed out: centred card */
+body:not(:has(#nav)) #main{justify-self:center;width:min(440px,calc(100% - 40px));margin-top:56px;padding:28px 30px}
+body:not(:has(#nav)) #foot{justify-self:center}
+.signin input[type=text],.signin input[type=password]{width:100%}
+.signin .btn{width:100%}
+table.list td[colspan]{text-align:left;white-space:normal}
+
+/* ---- pass 2: webmail conventions (decorative bits are .decor, inert) ---- */
+.decor{cursor:default;user-select:none}
+.avatar{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;
+  background:#e0e0fb;color:#3730a3;font-size:15px;font-weight:700;flex:none;vertical-align:middle;margin-right:10px}
+.avatar.av-h,.avatar.av-a,.avatar.av-m,.avatar.av-t{background:#d6efe6;color:#17604a}
+.avatar.av-q,.avatar.av-b,.avatar.av-n,.avatar.av-s{background:#fbe3cf;color:#8a4310}
+.avatar.av-d,.avatar.av-l,.avatar.av-o,.avatar.av-f{background:#f6d9e6;color:#8a1f55}
+#top{padding:9px 20px}
+#top .avatar.me{margin-left:auto;margin-right:0;background:#fff;color:#3730a3;border:2px solid #a5a2f0}
+
+/* rail: compose on top, folders, sign out at the bottom */
+#nav{padding:16px 12px 20px;gap:2px;background:#f7f7fc}
+#nav a.compose{order:-1;margin:0 0 16px;padding:13px 14px;border-radius:14px;justify-content:flex-start;
+  box-shadow:0 2px 6px rgba(55,48,163,.28)}
+#nav a.folder{background:transparent;border-radius:0 999px 999px 0;margin-left:-12px;padding-left:24px}
+.pg-inbox #nav a.folder[href$="/inbox"],.pg-sent #nav a.folder[href$="/sent"]{background:#e0e0fb;color:#272283;font-weight:700}
+#nav a.signout{margin-top:auto;background:#fff}
+
+/* dense mail list */
+#main{padding:18px 20px}
+table.list{border:0;border-top:1px solid #e4e6ef}
+table.list th{background:#fff;color:#5b5f78;font-weight:600;padding:8px 10px;border-bottom:1px solid #d9dbe7}
+table.list td{padding:9px 10px;color:#4b4f68;background:#fafafd}
+table.list tr.unread td{background:#fff;color:#14172b}
+table.list tr.unread td:first-child{box-shadow:inset 3px 0 0 #4f46e5}
+table.list td.who{white-space:nowrap}
+table.list td:nth-child(4){white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+table.list th:nth-child(4){text-align:right}
+.tag::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff;margin-right:7px;vertical-align:1px}
+.tag.read::before{background:transparent;border:1.5px solid #8b8fa8}
+a.open{padding:5px 11px}
+
+/* reading pane */
+.reader{border:0;border-top:1px solid #e4e6ef;border-radius:0;margin-top:12px}
+table.head,table.head th{background:#fff}
+table.head th{width:120px;padding:8px 10px;font-weight:500;color:#5b5f78}
+table.head td{padding:8px 10px}
+table.head tr:nth-child(3) td{font-size:22px;font-weight:650;line-height:1.3;color:#14172b}
+table.head tr:nth-child(2) td{font-weight:600}
+.msg{padding:22px 10px 8px;max-width:76ch}
+.tag{white-space:nowrap}
+table.list td:first-child{width:1%;white-space:nowrap}
+
+table.head tr:nth-child(2) td::before{content:"";display:inline-block;width:30px;height:30px;border-radius:50%;background:#c7c5fb;border:2px solid #4f46e5;vertical-align:middle;margin-right:10px}
