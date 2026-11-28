@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keyed In · Try the live board</title>
+<meta name="description" content="The real Keyed In board, running on the builder's laptop during the event. Reachable only while that laptop is on.">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<style>
+:root{--navy:#0F2742;--ink:#0F1B2D;--muted:#4A5568;--accent:#F09A3E;--accent-text:#A8500F;--bg:#F7F8FA;--card:#fff;--line:#DDE1E7}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Helvetica Neue",Helvetica,Arial,system-ui,sans-serif;color:var(--ink);background:var(--bg);line-height:1.5}
+a{color:var(--accent-text)}
+header{background:var(--navy);color:#fff}
+.wrap{max-width:820px;margin:0 auto;padding:0 20px}
+.top{display:flex;align-items:center;justify-content:space-between;padding:18px 0;gap:16px;flex-wrap:wrap}
+.top img{height:38px;background:#fff;border-radius:8px;padding:4px 10px;display:block}
+.top nav a{color:#C9D3DF;text-decoration:none;font-size:15px;padding:6px 0}
+.hero{padding:30px 0 44px}
+h1{font-size:clamp(34px,6vw,58px);line-height:1.05;letter-spacing:-1.5px;margin:0 0 16px;font-weight:800;text-wrap:balance}
+h1 em{font-style:normal;color:var(--accent)}
+.lede{font-size:clamp(17px,2.3vw,21px);color:#C9D3DF;max-width:680px;margin:0}
+main{padding:34px 20px 20px}
+.go{background:var(--card);border:1px solid var(--line);border-bottom:4px solid var(--accent);border-radius:12px;padding:26px;text-align:center}
+.big{display:inline-block;background:var(--accent);color:var(--navy);font-weight:800;font-size:clamp(20px,3.4vw,26px);text-decoration:none;padding:18px 34px;border-radius:10px}
+.big:hover,.big:focus-visible{filter:brightness(1.06)}
+.addr{margin:16px 0 0;font-size:15px;color:var(--muted);overflow-wrap:anywhere}
+.addr code{background:#EEF0F3;padding:2px 6px;border-radius:4px;font-size:14px;color:var(--ink)}
+.status{background:#FDF0E1;border-left:4px solid var(--accent);padding:14px 16px;border-radius:6px;color:#3B2A12;font-size:15.5px;margin:0 0 22px}
+h2{font-size:clamp(21px,3vw,26px);letter-spacing:-.4px;margin:34px 0 10px}
+ul{padding-left:20px;margin:0}
+li{margin:8px 0}
+.fallback{margin:22px 0 0;font-size:16.5px}
+footer{padding:26px 20px 50px;color:var(--muted);font-size:14.5px}
+@media (max-width:560px){.big{display:block;padding:16px 18px}.go{padding:18px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <a href="../"><img src="../assets/logo.svg" alt="Keyed In, back to the project page"></a>
+      <nav><a href="../">&larr; Back to the project page</a></nav>
+    </div>
+    <div class="hero">
+      <h1>Try the <em>live board.</em></h1>
+      <p class="lede">This is the real Keyed In board, running on the builder's laptop during the event. It is not a recording and not a copy.</p>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- STATUS NOTE: remove this paragraph once the coordinator confirms the board is switched on. -->
+  <p class="status" id="status"><strong>Not switched on yet.</strong> The link below will start working when the builder opens the board to visitors. Until then, watch the demo video.</p>
+
+  <div class="go">
+    <!-- LIVE ADDRESS: the ONE place to change it. It is temporary and will change. The text below copies it from here. -->
+    <a class="big" id="live-link" href="https://wonder-shell-alaska-rachel.trycloudflare.com/" target="_blank" rel="noopener">Open the live board</a>
+    <p class="addr">Opens in a new tab<span id="addr-text"></span></p>
+  </div>
+
+  <p class="fallback">If it does not load, the board is offline: <a href="https://drive.google.com/file/d/1NXQHg044SlIoawOLB7ZXCbWFTxYePwoO/view" target="_blank" rel="noopener">watch the demo video instead</a>.</p>
+
+  <h2>Before you press anything</h2>
+  <ul>
+    <li><strong>The big button starts real agents.</strong> "Look for new orders and do them" starts real H Company computer-use agents, and each run uses the builder's H credits. Please press it once and watch, rather than many times.</li>
+    <li><strong>It works only while the laptop is on.</strong> The address is temporary. If the laptop sleeps or the event ends, the page stops loading.</li>
+    <li><strong>Everyone shares one board.</strong> Another visitor may be using it at the same time, so you may arrive in the middle of a run.</li>
+    <li><strong>A run takes a few minutes.</strong> Watch the four agents on the left and their screens on the right. In "Ask me every time" the board waits for a yes before anything is typed in.</li>
+    <li><strong>Nothing here is real business data.</strong> The haulier, its customers, the transport system, the customer website, the mailbox and the phone system are invented.</li>
+  </ul>
+</main>
+
+<footer class="wrap">
+  <p>Built at H Company's Computer Use Agents Hackathon, London, 28 November 2026, on H Company's Agents API, with ElevenLabs for speech. Keyed In is an independent project and is not endorsed by any company named here.</p>
+</footer>
+<script>
+// Shows the live address as text, taken from the one link above.
+var l=document.getElementById('live-link'),t=document.getElementById('addr-text');
+if(l&&t){t.textContent=': ';var c=document.createElement('code');c.textContent=l.href;t.appendChild(c);}
+</script>
+</body>
+</html>

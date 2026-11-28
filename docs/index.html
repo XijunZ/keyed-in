@@ -63,12 +63,13 @@ img{max-width:100%;height:auto}
   <div class="wrap">
     <div class="top">
       <img src="assets/logo.svg" alt="Keyed In">
-      <nav><a href="#watch">Watch</a><a href="#how">How it works</a><a href="#proof">What ran</a><a href="#run">Run it</a><a href="https://github.com/XijunZ/keyed-in">Code</a></nav>
+      <nav><a href="#watch">Watch</a><a href="#how">How it works</a><a href="#proof">What ran</a><a href="#run">Run it</a><a href="live/">Try the live board</a><a href="https://github.com/XijunZ/keyed-in">Code</a></nav>
     </div>
     <div class="hero">
       <h1>Every order,<br><em>answered.</em></h1>
       <p class="lede">Customer orders arrive by website, email and phone. Keyed In puts four AI agents on the order desk: they type each order into your transport system, check it, and reply to the customer, while you stay in charge.</p>
       <a class="btn" href="#watch">Watch the demo</a>
+      <a class="btn ghost" href="live/">Try the live board</a>
       <a class="btn ghost" href="https://github.com/XijunZ/keyed-in">See the code</a>
     </div>
   </div>
@@ -109,7 +110,7 @@ img{max-width:100%;height:auto}
     <p class="sub">Ask me every time: nothing is typed, changed or sent until you say yes, on the board or on your phone. Or work on your own: each step shows an eight-second countdown with a Stop button, and goes ahead only if nobody stops it.</p>
     <div class="two">
       <figure><img src="assets/board-countdown.jpg" alt="The Keyed In board with three countdown cards and Stop buttons" loading="lazy"><figcaption>Working on its own: three orders about to be typed in, each with a draining bar and a Stop button.</figcaption></figure>
-      <figure><img src="assets/board-agents.jpg" alt="The Keyed In board with an agent's live screen zoomed in" loading="lazy"><figcaption>The board on the left in plain words; on the right, H Company agents at work, with each agent's live screen and every run listed.</figcaption></figure>
+      <figure><img src="assets/board-agents.jpg" alt="The Keyed In board with two agent screens and the list of runs" loading="lazy"><figcaption>The board on the left in plain words; on the right, three H Company agent sessions at work, with the agents' screens and every run listed.</figcaption></figure>
     </div>
   </section>
 
@@ -143,7 +144,7 @@ cd keyed-in
 python3.12 -m venv .venv &amp;&amp; .venv/bin/pip install -r requirements.txt
 .venv/bin/python app.py</pre>
     <p>Then open <code>http://localhost:5057</code> on the same computer. Real agent runs need your own H Company API key (they use H credits) and a public address for the mock sites, because the agents' browsers run in H's cloud. The steps are in the <a href="https://github.com/XijunZ/keyed-in#readme">README</a>; the design is in the <a href="https://github.com/XijunZ/keyed-in/blob/main/docs/spec.md">spec</a>.</p>
-    <p class="note"><strong>This page is a project page, not the live product.</strong> The board needs a running server, and real agent runs need an H Company key, so it is shown here by video and screenshots rather than hosted for anyone to press.</p>
+    <p class="note"><strong>This page is a project page, not the product itself.</strong> The board needs a running server, and real agent runs need an H Company key. During the event the real board runs on the builder's laptop: <a href="live/">try the live board</a> while it is on.</p>
   </section>
 </main>
 
