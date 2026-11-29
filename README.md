@@ -1,5 +1,6 @@
 # Keyed In
 
+**Placed 6th of 80 projects at H Company's Computer Use Agents Hackathon, London, 28 November 2026.**
 
 Repository: https://github.com/XijunZ/keyed-in
 
