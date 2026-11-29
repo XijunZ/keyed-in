@@ -1,6 +1,5 @@
 # Keyed In
 
-**Live site:** https://xijunz.github.io/keyed-in/ (project page: demo video and screenshots)
 
 Repository: https://github.com/XijunZ/keyed-in
 
